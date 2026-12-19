@@ -142,3 +142,8 @@ figcaption{font-size:12px;margin-top:8px}
 .dish a.maps{display:block;margin-top:16px;padding:12px;border:1.5px solid var(--food);color:var(--food);text-align:center;text-decoration:none;font-size:13px}
 .dish .list li{grid-template-columns:minmax(0,1fr) auto}
 .sheet-bar #show-on-plan[hidden]{display:block!important;visibility:hidden}
+.pick{margin:0 0 14px;padding:10px 12px;border:1px solid var(--food);color:var(--ink);font-size:13px}
+.pick p{margin:0}
+.pick b{color:var(--food);font-weight:500}
+.pick .src{margin-top:6px;font-size:11px}
+#all section.picks h3{color:var(--food);border-color:var(--food);background:#f6e6da;padding:6px 4px}

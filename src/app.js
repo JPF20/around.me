@@ -9,6 +9,7 @@ import { cardModel, renderCard } from './card.js';
 import { foodPlaces, FOOD_KINDS } from './food.js';
 import { placeInfo } from './wiki.js';
 import { regionOf, dishesFor, findDish, mapsSearch, REGIONS } from './dishes.js';
+import { applyPicks } from './picks.js';
 import { t } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -33,13 +34,18 @@ let foodMemo = { src: null, list: [] };
 let tileStamp = 0;
 onTileLoaded(() => { tileStamp++; if (state.hungry && allOpen()) renderAll(); });
 const food = () => {
-  const key = `${tileStamp}|${state.osm.length}`;
-  if (foodMemo.src !== key) foodMemo = { src: key, list: foodPlaces([...state.osm, ...loadedTileElements()]) };
+  const at = state.view || ESTRELA;
+  const key = `${tileStamp}|${state.osm.length}|${at.lat.toFixed(1)},${at.lon.toFixed(1)}`;
+  if (foodMemo.src !== key) {
+    const { places, unplaced } = applyPicks(foodPlaces([...state.osm, ...loadedTileElements()]), at);
+    foodMemo = { src: key, list: places, unplaced };
+  }
   return foodMemo.list;
 };
+const unplacedPicks = () => { food(); return foodMemo.unplaced || []; };
 const heritage = () => [...state.lisbon, ...state.wd.values()];
 const places = () => (state.hungry ? food() : heritage());
-const anyPlace = (id) => [...heritage(), ...food()].find((p) => p.id === id);
+const anyPlace = (id) => [...heritage(), ...food(), ...unplacedPicks()].find((p) => p.id === id);
 
 // ---- drawing
 const P = (x, y) => `${x.toFixed(1)} ${(-y).toFixed(1)}`;
@@ -110,7 +116,7 @@ function renderList() {
   const p = state.plan, front = frontItem();
   $('list').innerHTML = (p?.items ?? []).map((it) => {
     const m = cardModel(it.place, state.lang);
-    const year = it.place.year ? `· ${esc(it.place.year)}` : '';
+    const year = it.place.pick ? '★' : it.place.year ? `· ${esc(it.place.year)}` : '';
     const tag = front && front.place.id === it.place.id ? `<span class="front">${esc(t('front', state.lang))}</span>` : '';
     return `<li tabindex="0" class="${esc(it.place.type)}" data-id="${esc(it.place.id)}"><span class="n">${it.n}.</span><span class="nm">${esc(m.title)}</span><span class="yr">${year}${tag}</span></li>`;
   }).join('');
@@ -128,8 +134,12 @@ function renderAll() {
   $('all-note').textContent = `${t('withinKm', state.lang).replace('{km}', String(reach).replace('.', state.lang === 'pt' ? ',' : '.'))} ${state.hungry ? t('localHint', state.lang) : ''}`.trim();
   if (state.hungry) {
     const groupOf = (p) => (p.local ? 'local' : p.kind);
-    $('all').innerHTML = FOOD_KINDS.map((k) => {
-      const rows = all.filter((x) => groupOf(x.p) === k);
+    const pickRows = all.filter((x) => x.p.pick).map(({ p, d }) => `<li tabindex="0" class="food" data-id="${esc(p.id)}"><span class="nm">${esc(p.name.pt)}</span><span class="yr">★ ${fmtWay(d)}</span></li>`)
+      .concat(unplacedPicks().map((p) => `<li tabindex="0" class="food" data-id="${esc(p.id)}"><span class="nm">${esc(p.name.pt)}</span><span class="yr">★ ↗</span></li>`));
+    const picksHtml = pickRows.length ? `<section class="food picks"><h3>${esc(t('kind.picks', state.lang))} <span>${pickRows.length}</span></h3><ol class="list">${pickRows.join('')}</ol></section>` : '';
+    const rest = all.filter((x) => !x.p.pick);
+    $('all').innerHTML = picksHtml + FOOD_KINDS.map((k) => {
+      const rows = rest.filter((x) => groupOf(x.p) === k);
       if (!rows.length) return '';
       return `<section class="food ${k}"><h3>${esc(t('kind.' + k, state.lang))} <span>${rows.length}</span></h3><ol class="list">${rows.map(({ p, d }) =>
         `<li tabindex="0" class="food" data-id="${esc(p.id)}"><span class="nm">${esc(p.name.pt)}</span><span class="yr">${fmtWay(d)}</span></li>`).join('')}</ol></section>`;
@@ -180,8 +190,16 @@ function openCard(id) {
   if (!place) return;
   cardId = id;
   $('sheet-body').innerHTML = renderCard(cardModel(place, state.lang), state.lang);
-  $('go').hidden = false;
-  $('show-on-plan').hidden = false;
+  const placed = place.lat != null;
+  $('go').hidden = !placed;
+  $('show-on-plan').hidden = !placed;
+  if (place.pick) {
+    const card = $('sheet-body').querySelector('.card');
+    const box = document.createElement('div');
+    box.className = 'pick';
+    box.innerHTML = `<p><b>★ ${esc(t('kind.picksShort', state.lang))}</b> — ${esc(place.pick.note[state.lang] || place.pick.note.en)}</p><p class="src">${place.pick.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)} ↗</a>`).join(' · ')}</p>`;
+    card.querySelector('h2').after(box);
+  }
   if (place.type !== 'food') fillWiki(place, id);
   $('sheet').hidden = false;
   $('back').focus();
@@ -262,7 +280,7 @@ function openDish(id) {
   const from = state.pos || state.view;
   cardId = null;
   const near = food().map((p) => ({ p, dd: distanceM(from, p) })).filter((x) => x.dd <= reachKm(state.travel, true) * 1000)
-    .sort((a, b) => (b.p.local - a.p.local) || (a.dd - b.dd)).slice(0, 6);
+    .sort((a, b) => ((b.p.pick?.dishes?.includes(d.id) ? 2 : b.p.pick ? 1 : 0) - (a.p.pick?.dishes?.includes(d.id) ? 2 : a.p.pick ? 1 : 0)) || (b.p.local - a.p.local) || (a.dd - b.dd)).slice(0, 6);
   $('sheet-body').innerHTML = `<article class="card food dish">
 <div class="tag"><span class="t">${esc(t('whatToEat', state.lang))}</span><span></span></div>
 <h2>${esc(d.name)}</h2>

@@ -15,6 +15,7 @@ FIXTURE = {"elements": [
     {"type": "way", "id": 2, "tags": {"building": "yes"}, "geometry": sq(38.71270, -9.16110, 0.00006)},
     {"type": "node", "id": 50, "lat": 38.71305, "lon": -9.16080, "tags": {"amenity": "restaurant", "name": "Tasca do Largo"}},
     {"type": "node", "id": 51, "lat": 38.71290, "lon": -9.16050, "tags": {"amenity": "cafe", "name": "Café da Estrela"}},
+    {"type": "node", "id": 52, "lat": 38.71330, "lon": -9.16120, "tags": {"amenity": "restaurant", "name": "Café de São Bento"}},
     {"type": "way", "id": 4, "tags": {"road": "secondary"}, "geometry": [{"lat": 38.7128, "lon": -9.1615}, {"lat": 38.7140, "lon": -9.1590}]},
     {"type": "way", "id": 3, "tags": {"highway": "secondary", "name": "Calçada da Estrela"},
      "geometry": [{"lat": 38.7128, "lon": -9.1615}, {"lat": 38.7140, "lon": -9.1590}]},
@@ -306,8 +307,8 @@ def test_hungry_mode_lists_places_to_eat(browser, url):
     pg.wait_for_selector("#list li.food")
     assert pg.inner_text("#title") == "FOOD AROUND YOU"
     names = pg.locator("#list li .nm").all_inner_texts()
-    assert set(names) == {"Tasca do Largo", "Café da Estrela"}
-    assert pg.locator("#plan .num.f").count() == 2
+    assert set(names) == {"Tasca do Largo", "Café da Estrela", "Café de São Bento"}
+    assert pg.locator("#plan .num.f").count() == 3
     assert pg.locator("#plan path.bld.on").count() == 0            # heritage is not highlighted when hungry
 
 def test_hungry_list_tab_groups_by_kind_and_card_links_google(browser, url):
@@ -315,7 +316,7 @@ def test_hungry_list_tab_groups_by_kind_and_card_links_google(browser, url):
     pg.click("#mode-food"); pg.wait_for_selector("#list li.food")
     pg.click("#see-all"); pg.wait_for_selector("#all h3")
     heads = pg.locator("#all h3").all_inner_texts()
-    assert heads[0].startswith("LOCAL FOOD") and heads[1].startswith("CAFÉ")
+    assert heads[0].startswith("★ LOCAL PICKS") and heads[1].startswith("LOCAL FOOD")
     pg.click("#all li.food >> nth=0"); pg.wait_for_selector("#sheet .card")
     assert pg.locator("#sheet a[href*='google.com/maps/search']").count() == 1
     assert pg.is_visible("#go")
@@ -409,9 +410,31 @@ def test_tapping_a_dish_shows_where_to_eat_it_and_a_google_maps_search(browser, 
     pg.click("#dishes button:has-text('Bacalhau à Brás')")
     pg.wait_for_selector("#sheet .dish")
     assert "Salt cod" in pg.inner_text("#sheet .dish")
-    assert pg.inner_text("#sheet .dish li:first-child .nm") == "Tasca do Largo"      # local food first
+    assert pg.inner_text("#sheet .dish li:first-child .nm") in ("Tasca do Largo", "Café de São Bento")  # local first
     href = pg.get_attribute("#sheet .dish a.maps", "href")
     assert href.startswith("https://www.google.com/maps/search/bacalhau+%C3%A0+br%C3%A1s/@")
     assert pg.is_hidden("#go")                                                       # a dish is not a destination
     pg.click("#sheet .dish li:first-child"); pg.wait_for_selector("#sheet .card")
     assert pg.is_visible("#go")
+
+
+def test_local_picks_are_starred_explained_and_sourced(browser, url):
+    pg = page(browser, BASILICA); pg.goto(url); pg.wait_for_selector("#plan path.bld")
+    pg.click("#mode-food"); pg.wait_for_selector("#list li.food")
+    assert "★" in pg.inner_text("#list li:has-text('Café de São Bento')")
+    pg.click("#see-all"); pg.wait_for_selector("#all section.picks li")
+    picks = pg.locator("#all section.picks li .nm").all_inner_texts()
+    assert picks[0] == "Café de São Bento"                     # on the map and nearest first
+    assert "Zé da Mouraria" in picks                           # not on the map, still offered
+    pg.click("#all section.picks li:has-text('Café de São Bento')"); pg.wait_for_selector("#sheet .pick")
+    assert "35 years" in pg.inner_text("#sheet .pick")
+    assert pg.locator("#sheet .pick a[href*='hotels.com']").count() == 1
+    assert pg.is_visible("#go")
+
+def test_pick_without_a_map_position_offers_google_maps_not_a_route(browser, url):
+    pg = page(browser, BASILICA); pg.goto(url); pg.wait_for_selector("#plan path.bld")
+    pg.click("#mode-food"); pg.wait_for_selector("#list li.food")
+    pg.click("#see-all"); pg.click("#all section.picks li:has-text('Zé da Mouraria')")
+    pg.wait_for_selector("#sheet .pick")
+    assert pg.is_hidden("#go")
+    assert pg.locator("#sheet a[href^='https://www.google.com/maps/search/Z%C3%A9+da+Mouraria']").count() == 1
