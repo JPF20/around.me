@@ -68,9 +68,10 @@ export function buildPlan(origin, osm, places, { radius = 70, max = 9 } = {}) {
   }
   const streets = withLabel.map(({ cand, ...w }) => (best[w.name]?.w.id === w.id ? { ...w, label: cand } : w));
 
-  const inGarden = (p) => p.polygon && pointInPolygon(origin, p.polygon);
+  const inGarden = (p) => !!p.polygon && pointInPolygon(origin, p.polygon);
   const gardensNear = places.filter((p) => p.type === 'garden' && (inGarden(p) || distanceM(origin, p) <= radius * 2));
-  const gardens = gardensNear.map((p) => ({ placeId: p.id, pts: p.polygon.map(([lon, lat]) => { const q = toXY({ lat, lon }, origin); return [q.x, q.y]; }) }));
+  const gardens = gardensNear.filter((p) => p.polygon).map((p) => ({ placeId: p.id, pts: p.polygon.map(([lon, lat]) => { const q = toXY({ lat, lon }, origin); return [q.x, q.y]; }) }));
+  for (const e of osm) if (e.tags?.leisure === 'park' && e.geometry) gardens.push({ placeId: null, pts: xyRing(e.geometry) });
 
   const items = places
     .map((p) => {

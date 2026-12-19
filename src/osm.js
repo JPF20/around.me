@@ -1,5 +1,7 @@
 // Building outlines and street axes around a point. Primary source: the city's
-// own map server (CML "Edificado e Vias"); fallback: OpenStreetMap Overpass.
+// own map server (CML "Edificado e Vias") inside Lisbon; elsewhere, or if that fails,
+// OpenFreeMap vector tiles; last resort, OpenStreetMap Overpass.
+import { fetchTileElements } from './tiles.js';
 const CML = 'https://services.arcgis.com/1dSrzEWVQn5kHHyK/arcgis/rest/services/Edificado_e_Vias/FeatureServer/';
 const OVERPASS = 'https://overpass-api.de/api/interpreter';
 const cache = new Map();
@@ -48,11 +50,15 @@ async function fromOverpass(o, r) {
   return j.elements ?? [];
 }
 
-export async function fetchOSM(o, r = 110) {
+export async function fetchOSM(o, r = 110, { lisbon = true } = {}) {
   const key = `${o.lat.toFixed(4)},${o.lon.toFixed(4)}`;
   if (cache.has(key)) return cache.get(key);
-  let els;
-  try { els = await fromCity(o, r); } catch { els = await fromOverpass(o, r); }
+  const tries = [...(lisbon ? [fromCity] : []), fetchTileElements, fromOverpass];
+  let els, err;
+  for (const fn of tries) {
+    try { els = await fn(o, r); break; } catch (e) { err = e; }
+  }
+  if (!els) throw err;
   cache.set(key, els);
   return els;
 }

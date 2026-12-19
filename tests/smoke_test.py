@@ -38,6 +38,17 @@ CML_B = {"features": [{"id": 1, "properties": {"OBJECTID": 1, "MORADA": "Praça 
 CML_V = {"features": [{"properties": {"OBJECTID": 9, "DESIGNACAO": "Rua de João de Deus"},
           "geometry": {"type": "MultiLineString", "coordinates": [[[-9.1615, 38.7128], [-9.1590, 38.7140]]]}}]}
 
+BEJA = {"latitude": 38.0151, "longitude": -7.8632}
+def wd(q, label, lon, lat, **extra):
+    row = {"item": {"value": f"http://www.wikidata.org/entity/{q}"}, "itemLabel": {"value": label},
+           "coord": {"value": f"Point({lon} {lat})"}, "kind": {"value": extra.pop("kind", "building")}}
+    row.update({k: {"value": v} for k, v in extra.items()})
+    return row
+WIKIDATA = {"results": {"bindings": [
+    wd("Q1", "Castelo de Beja", -7.8634, 38.0153, inception="1310-01-01T00:00:00Z", heritageLabel="Monumento Nacional"),
+    wd("Q3", "Jardim Público de Beja", -7.8700, 38.0100, kind="garden"),
+]}}
+
 def page(browser, geo=None, overpass="ok", cml="down"):
     ctx = browser.new_context(viewport={"width": 390, "height": 844},
                               geolocation=geo, permissions=["geolocation"] if geo else [])
@@ -53,6 +64,9 @@ def page(browser, geo=None, overpass="ok", cml="down"):
     else:
         pg.route("**/services.arcgis.com/**", lambda r: r.abort())
     pg.route("**/fonts.googleapis.com/**", lambda r: r.abort())
+    pg.route("**/cdn.jsdelivr.net/**", lambda r: r.abort())
+    pg.route("**/tiles.openfreemap.org/**", lambda r: r.abort())
+    pg.route("**/query.wikidata.org/**", lambda r: r.fulfill(status=200, content_type="application/sparql-results+json", body=json.dumps(WIKIDATA)))
     return pg
 
 def first_name(pg):
@@ -130,3 +144,16 @@ def test_tapping_garden_fill_moves_the_plan(browser, url):
     pg.mouse.click(box["x"] + box["width"] * 0.2, box["y"] + box["height"] * 0.8)
     pg.wait_for_selector("#status:has-text('Showing the spot you tapped')")
     assert pg.is_hidden("#sheet")
+
+
+def test_beja_lists_heritage_from_wikidata(browser, url):
+    pg = page(browser, BEJA, overpass="down"); pg.goto(url)
+    assert first_name(pg) == "Castelo de Beja"
+    assert "1310" in pg.inner_text("#list li:first-child")
+    pg.click("#list li:first-child"); pg.wait_for_selector("#sheet .card")
+    assert "Monumento Nacional" in pg.inner_text("#sheet")
+    assert pg.locator("#sheet a[href='https://www.wikidata.org/wiki/Q1']").count() == 1
+
+def test_at_link_opens_that_spot(browser, url):
+    pg = page(browser, ESTRELA, overpass="down"); pg.goto(url + "?at=38.0151,-7.8632")
+    assert first_name(pg) == "Castelo de Beja"

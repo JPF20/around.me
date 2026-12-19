@@ -79,3 +79,10 @@ test('a street that never enters the drawing gets no label', () => {
   const away = way(10, { highway: 'yes', name: 'Longe' }, [[38.7200, -9.1700], [38.7200, -9.1690]]);
   assert.equal(buildPlan(o, [away], []).streets.filter((s) => s.label).length, 0);
 });
+
+test('park outlines from the map data are drawn as gardens', () => {
+  const park = way(11, { leisure: 'park', name: 'Jardim Público' }, sq(38.7134, -9.1601, 0.0003));
+  const p = buildPlan(o, [park], []);
+  assert.equal(p.gardens.length, 1);
+  assert.equal(p.gardens[0].placeId, null);
+});

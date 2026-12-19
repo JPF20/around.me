@@ -2,6 +2,7 @@
 import { pickInFront } from './geo.js';
 import { buildPlan, toLatLon } from './plan.js';
 import { fetchOSM } from './osm.js';
+import { fetchWikidataPlaces } from './wikidata.js';
 import { cardModel, renderCard } from './card.js';
 import { t } from './i18n.js';
 
@@ -9,9 +10,10 @@ const $ = (id) => document.getElementById(id);
 const ESTRELA = { lat: 38.7148, lon: -9.1592 };
 const BBOX = [38.706, 38.722, -9.166, -9.143];
 const inZone = (p) => p.lat >= BBOX[0] - 0.002 && p.lat <= BBOX[1] + 0.002 && p.lon >= BBOX[2] - 0.002 && p.lon <= BBOX[3] + 0.002;
+const inLisbonCity = (p) => p.lat >= 38.69 && p.lat <= 38.80 && p.lon >= -9.24 && p.lon <= -9.08;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-const state = { places: [], lang: 'en', pos: null, acc: null, heading: null, origin: null, mode: 'gps',
+const state = { places: [], lisbon: [], wd: [], wdFor: null, busy: '', lang: 'en', pos: null, acc: null, heading: null, origin: null, mode: 'gps',
   gps: 'waiting', osm: [], osmFor: null, plan: null, note: '' };
 try { state.lang = localStorage.getItem('lang') || 'en'; } catch {}
 
@@ -73,7 +75,7 @@ function renderList() {
 }
 
 function openCard(id) {
-  const place = state.places.find((p) => p.id === id);
+  const place = [...state.lisbon, ...state.wd].find((p) => p.id === id);
   if (!place) return;
   $('sheet-body').innerHTML = renderCard(cardModel(place, state.lang), state.lang);
   $('sheet').hidden = false;
@@ -89,8 +91,8 @@ function render() {
   $('lang').textContent = state.lang === 'en' ? 'EN · pt' : 'PT · en';
   document.documentElement.lang = state.lang;
   $('acc').textContent = state.mode === 'gps' && state.acc ? `±${Math.round(state.acc)} M` : '';
-  let status = state.note;
-  if (state.plan && !state.plan.items.length) status = `${t('nothing', state.lang)} ${t('pilot', state.lang)}`;
+  let status = state.busy || state.note;
+  if (!state.busy && state.plan && !state.plan.items.length) status = t('nothing', state.lang);
   $('status').textContent = status;
   draw();
   renderList();
@@ -99,19 +101,34 @@ function render() {
 // ---- data flow
 function rebuild() {
   if (!state.origin) return;
+  state.places = inZone(state.origin) ? state.lisbon : state.wd;
   state.plan = buildPlan(state.origin, state.osm, state.places, { radius: R });
   render();
 }
 
+async function loadWikidata() {
+  const o = state.origin;
+  if (!o || inZone(o)) return;
+  const key = `${o.lat.toFixed(2)},${o.lon.toFixed(2)}`;
+  if (state.wdFor === key) return;
+  state.wdFor = key;
+  state.busy = t('lookingUp', state.lang); render();
+  try { state.wd = await fetchWikidataPlaces(o); if (state.note === t('noHeritage', state.lang)) state.note = ''; }
+  catch { state.wd = []; state.wdFor = null; state.note = t('noHeritage', state.lang); }
+  state.busy = '';
+  rebuild();
+}
+
 async function loadOSM() {
   const o = state.origin;
-  if (!o || !inZone(o)) { state.osm = []; rebuild(); return; }
+  if (!o) return;
+  loadWikidata();
   const key = `${o.lat.toFixed(4)},${o.lon.toFixed(4)}`;
   if (state.osmFor === key) return rebuild();
   state.osmFor = key;
   const keepNote = state.note;
   try {
-    state.osm = await fetchOSM(o);
+    state.osm = await fetchOSM(o, 110, { lisbon: inLisbonCity(o) });
     if (state.note === t('noPlan', state.lang)) state.note = keepNote;
   } catch {
     state.osm = [];
@@ -126,12 +143,14 @@ const schedule = () => { if (pending) return; pending = true; setTimeout(() => {
 
 function setOrigin(o, mode) { state.origin = o; state.mode = mode; rebuild(); schedule(); }
 
-// ---- location
+// ---- location (a ?at=lat,lon link pins the spot)
+const at = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(new URLSearchParams(location.search).get('at') || '');
+if (at) setOrigin({ lat: +at[1], lon: +at[2] }, 'tap');
 navigator.geolocation?.watchPosition((g) => {
   state.gps = 'ok';
   state.pos = { lat: g.coords.latitude, lon: g.coords.longitude };
   state.acc = g.coords.accuracy;
-  if (state.mode === 'gps') { if (state.note === t('fallback', state.lang)) state.note = ''; setOrigin(state.pos, 'gps'); }
+  if (state.mode === 'gps' && !at) { if (state.note === t('fallback', state.lang)) state.note = ''; setOrigin(state.pos, 'gps'); }
 }, () => {
   state.gps = 'denied';
   if (!state.origin) { state.note = t('fallback', state.lang); setOrigin(ESTRELA, 'tap'); }
@@ -176,11 +195,11 @@ $('refresh').onclick = () => {
 $('lang').onclick = () => {
   state.lang = state.lang === 'en' ? 'pt' : 'en';
   try { localStorage.setItem('lang', state.lang); } catch {}
-  for (const k of ['fallback', 'tapped', 'noPlan']) if (state.note === t(k, state.lang === 'en' ? 'pt' : 'en')) state.note = t(k, state.lang);
+  for (const k of ['fallback', 'tapped', 'noPlan', 'noHeritage']) if (state.note === t(k, state.lang === 'en' ? 'pt' : 'en')) state.note = t(k, state.lang);
   render();
 };
 
 // ---- data
-fetch('data/places.json').then((r) => r.json()).then((d) => { state.places = d; rebuild(); }).catch(() => {});
+fetch('data/places.json').then((r) => r.json()).then((d) => { state.lisbon = d; rebuild(); }).catch(() => {});
 render();
 window.app = { state };
