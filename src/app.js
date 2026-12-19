@@ -8,6 +8,7 @@ import { fetchWikidataPlaces } from './wikidata.js';
 import { cardModel, renderCard } from './card.js';
 import { foodPlaces, FOOD_KINDS } from './food.js';
 import { placeInfo } from './wiki.js';
+import { regionOf, dishesFor, findDish, mapsSearch, REGIONS } from './dishes.js';
 import { t } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -179,6 +180,8 @@ function openCard(id) {
   if (!place) return;
   cardId = id;
   $('sheet-body').innerHTML = renderCard(cardModel(place, state.lang), state.lang);
+  $('go').hidden = false;
+  $('show-on-plan').hidden = false;
   if (place.type !== 'food') fillWiki(place, id);
   $('sheet').hidden = false;
   $('back').focus();
@@ -241,6 +244,39 @@ async function maybeReroute() {
   render();
 }
 
+function renderDishes() {
+  const box = $('dishes');
+  const region = state.hungry && state.view ? regionOf(state.view) : null;
+  box.hidden = !region;
+  if (!region) return;
+  const key = region + state.lang;
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.querySelector('.dish-head').textContent = `${t('whatToEat', state.lang)} · ${REGIONS[region][state.lang].toUpperCase()}`;
+  box.querySelector('.dish-row').innerHTML = dishesFor(region).map((d) => `<button data-dish="${esc(d.id)}">${esc(d.name)}</button>`).join('');
+}
+
+function openDish(id) {
+  const d = findDish(id);
+  if (!d) return;
+  const from = state.pos || state.view;
+  cardId = null;
+  const near = food().map((p) => ({ p, dd: distanceM(from, p) })).filter((x) => x.dd <= reachKm(state.travel, true) * 1000)
+    .sort((a, b) => (b.p.local - a.p.local) || (a.dd - b.dd)).slice(0, 6);
+  $('sheet-body').innerHTML = `<article class="card food dish">
+<div class="tag"><span class="t">${esc(t('whatToEat', state.lang))}</span><span></span></div>
+<h2>${esc(d.name)}</h2>
+<p class="blurb">${esc(d[state.lang] || d.en)}</p>
+<h3 class="sub">${esc(t('whereToEat', state.lang))}</h3>
+${near.length ? `<ol class="list">${near.map(({ p, dd }) => `<li tabindex="0" class="food" data-id="${esc(p.id)}"><span class="nm">${esc(p.name.pt)}</span><span class="yr">${p.local ? '★ ' : ''}${fmtWay(dd)}</span></li>`).join('')}</ol>` : `<p class="status">${esc(t('noLocalFor', state.lang))}</p>`}
+<a class="maps" href="${esc(mapsSearch(d.q, from))}" target="_blank" rel="noopener">${esc(t('mapsSearch', state.lang))}</a>
+</article>`;
+  $('go').hidden = true;
+  $('show-on-plan').hidden = true;
+  $('sheet').hidden = false;
+  $('back').focus();
+}
+
 function render() {
   $('title').textContent = t(state.hungry ? 'aroundFood' : 'around', state.lang);
   $('mode-look').textContent = t('mode.look', state.lang);
@@ -269,6 +305,7 @@ function render() {
   $('status').textContent = status;
   $('go').textContent = t('go', state.lang);
   renderRouteBar();
+  renderDishes();
   document.documentElement.style.setProperty('--dock-h', document.querySelector('.dock').offsetHeight + 'px');
   draw();
   renderList();
@@ -414,6 +451,8 @@ $('list').addEventListener('click', (e) => { const li = e.target.closest('li[dat
 $('list').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); } });
 $('back').onclick = () => { $('sheet').hidden = true; };
 $('see-all').onclick = () => showTab('list');
+$('dishes').addEventListener('click', (e) => { const b = e.target.closest('[data-dish]'); if (b) openDish(b.dataset.dish); });
+$('sheet-body').addEventListener('click', (e) => { const li = e.target.closest('.dish li[data-id]'); if (li) openCard(li.dataset.id); });
 $('all-close').onclick = () => showTab('plan');
 $('all').addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); });
 $('all').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); } });

@@ -394,3 +394,24 @@ def test_tapping_the_photo_shows_it_in_colour(browser, url):
     pg.click("#list li:has-text('Basílica')"); pg.wait_for_selector("#sheet .wiki img")
     pg.click("#sheet .wiki .wimg")
     assert "colour" in pg.get_attribute("#sheet .wiki .wimg", "class")
+
+def test_dish_row_appears_only_when_hungry_and_matches_the_region(browser, url):
+    pg = page(browser, BEJA, overpass="down"); pg.goto(url); pg.wait_for_selector("#list li")
+    assert pg.is_hidden("#dishes")
+    pg.click("#mode-food"); pg.wait_for_selector("#dishes button")
+    names = pg.locator("#dishes button").all_inner_texts()
+    assert "Migas" in names and "Açorda alentejana" in names
+    assert "ALENTEJO" in pg.inner_text("#dishes .dish-head").upper()
+
+def test_tapping_a_dish_shows_where_to_eat_it_and_a_google_maps_search(browser, url):
+    pg = page(browser, BASILICA); pg.goto(url); pg.wait_for_selector("#plan path.bld")
+    pg.click("#mode-food"); pg.wait_for_selector("#dishes button")
+    pg.click("#dishes button:has-text('Bacalhau à Brás')")
+    pg.wait_for_selector("#sheet .dish")
+    assert "Salt cod" in pg.inner_text("#sheet .dish")
+    assert pg.inner_text("#sheet .dish li:first-child .nm") == "Tasca do Largo"      # local food first
+    href = pg.get_attribute("#sheet .dish a.maps", "href")
+    assert href.startswith("https://www.google.com/maps/search/bacalhau+%C3%A0+br%C3%A1s/@")
+    assert pg.is_hidden("#go")                                                       # a dish is not a destination
+    pg.click("#sheet .dish li:first-child"); pg.wait_for_selector("#sheet .card")
+    assert pg.is_visible("#go")
