@@ -1,3 +1,5 @@
+import { WORLD, regionByCode } from './dishes_world.js';
+
 // Typical dishes by region of Portugal, and a free Google Maps search for each.
 // q = what to search for in Google Maps.
 export const REGIONS = {
@@ -129,6 +131,15 @@ Object.assign(REGIONS, {
     { id: 'ch-risotto', name: 'Risotto ticinese', q: 'risotto grotto ticino', en: 'In Ticino, eat risotto in a grotto.', pt: 'No Ticino, come-se risoto num “grotto”.' },
   ] },
 });
+
+Object.assign(REGIONS, WORLD);
+
+/** Dishes of the region you are in: Portuguese regions in Portugal, the ISO region abroad, else the country. */
+export function dishRegionFor(pos, place) {
+  if (!place) return null;
+  if (place.cc === 'PT') return regionOf(pos);
+  return regionByCode(place.iso) ?? (REGIONS[place.cc] ? place.cc : null);
+}
 
 /** Where to take dishes from: a Portuguese region inside Portugal, otherwise the country code. */
 export function dishRegion(pos, cc) {

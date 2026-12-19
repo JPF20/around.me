@@ -96,6 +96,7 @@ def page(browser, geo=None, overpass="ok", cml="down"):
     pg.route("**/upload.wikimedia.org/**", lambda r: r.fulfill(status=200, content_type="image/png", body=PNG))
     pg.route("**/commons.wikimedia.org/**", lambda r: r.fulfill(status=200, content_type="image/png", body=PNG))
     pg.route("**/query.wikidata.org/**", lambda r: r.fulfill(status=200, content_type="application/sparql-results+json", body=json.dumps(WIKIDATA)))
+    pg.route("**/nominatim.openstreetmap.org/**", lambda r: r.abort())
     return pg
 
 def first_name(pg):
@@ -454,5 +455,17 @@ def test_abroad_names_follow_the_app_language_and_dishes_follow_the_country(brow
     assert first_name(pg) == "Pantheon"
     pg.click("#lang"); pg.wait_for_selector("#list li:has-text('Panteão')")
     pg.click("#mode-food"); pg.wait_for_selector("#dishes button")
-    assert "ITÁLIA" in pg.inner_text("#dishes .dish-head").upper()
-    assert "Carbonara" in pg.locator("#dishes button").all_inner_texts()
+    assert "ITÁLIA" in pg.inner_text("#dishes .dish-head").upper()   # geocoder down: country dishes
+
+def test_abroad_dishes_are_those_of_the_region_you_are_in(browser, url):
+    pg = page(browser, ROME, overpass="down")
+    pg.unroute("**/nominatim.openstreetmap.org/**")
+    pg.route("**/nominatim.openstreetmap.org/**", lambda r: r.fulfill(status=200, content_type="application/json",
+        body=json.dumps({"address": {"country_code": "it", "ISO3166-2-lvl4": "IT-62", "ISO3166-2-lvl6": "IT-RM"}})))
+    pg.add_init_script("localStorage.setItem('lang','pt')")
+    pg.goto(url); pg.click("#mode-food")
+    pg.wait_for_selector("#dishes .dish-head:has-text('LÁCIO')")
+    names = pg.locator("#dishes button").all_inner_texts()
+    assert "Carbonara" in names and "Carciofi alla giudia" in names
+    pg.click("#dishes button:has-text('Carbonara')"); pg.wait_for_selector("#sheet:not([hidden])")
+    assert "guanciale" in pg.inner_text("#sheet-body")

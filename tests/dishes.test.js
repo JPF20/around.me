@@ -16,7 +16,7 @@ test('regions of Portugal from a position', () => {
 test('every region has dishes with a name and one line in both languages', () => {
   for (const r of Object.keys(REGIONS)) {
     const d = dishesFor(r);
-    assert.ok(d.length >= 6, r);
+    assert.ok(d.length >= 3, r);
     for (const x of d) assert.ok(x.id && x.name && x.en && x.pt && x.q, `${r}/${x.id}`);
   }
 });

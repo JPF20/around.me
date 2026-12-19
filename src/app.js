@@ -5,10 +5,11 @@ import { highlights, nextStep, stepLine, distanceToRoute, fetchRoute, SPEED, rea
 import { fetchOSM } from './osm.js';
 import { prefetchTiles, loadedTileElements, onTileLoaded } from './tiles.js';
 import { fetchWikidataPlaces, countryOf } from './wikidata.js';
+import { regionAt } from './regions.js';
 import { cardModel, renderCard } from './card.js';
 import { foodPlaces, FOOD_KINDS } from './food.js';
 import { placeInfo } from './wiki.js';
-import { dishRegion, dishesFor, findDish, mapsSearch, REGIONS } from './dishes.js';
+import { dishRegion, dishRegionFor, dishesFor, findDish, mapsSearch, REGIONS } from './dishes.js';
 import { applyPicks } from './picks.js';
 import { t } from './i18n.js';
 
@@ -264,7 +265,10 @@ async function maybeReroute() {
 
 function renderDishes() {
   const box = $('dishes');
-  const region = state.hungry && state.view ? dishRegion(state.view, countryOf([...state.wd.values()], state.view)) : null;
+  if (state.hungry && state.view) lookUpRegion(state.view);
+  const region = !state.hungry || !state.view ? null
+    : state.place ? dishRegionFor(state.view, state.place)
+    : dishRegion(state.view, countryOf([...state.wd.values()], state.view));
   box.hidden = !region;
   if (!region) return;
   const key = region + state.lang;
@@ -272,6 +276,14 @@ function renderDishes() {
   box.dataset.key = key;
   box.querySelector('.dish-head').textContent = `${t('whatToEat', state.lang)} · ${REGIONS[region][state.lang].toUpperCase()}`;
   box.querySelector('.dish-row').innerHTML = dishesFor(region).map((d) => `<button data-dish="${esc(d.id)}">${esc(d.name)}</button>`).join('');
+}
+
+// Region of the view, from OSM's free geocoder — asked again only after moving ~3 km.
+let regionAsk = null;
+function lookUpRegion(o) {
+  if (regionAsk && distanceM(regionAsk, o) < 3000) return;
+  regionAsk = { lat: o.lat, lon: o.lon };
+  regionAt(o).then((p) => { if (p) { state.place = p; renderDishes(); } }).catch(() => setTimeout(() => { regionAsk = null; }, 30000));
 }
 
 function openDish(id) {
