@@ -6,6 +6,7 @@ import { fetchOSM } from './osm.js';
 import { prefetchTiles, loadedTileElements, onTileLoaded } from './tiles.js';
 import { fetchWikidataPlaces, countryOf } from './wikidata.js';
 import { regionAt } from './regions.js';
+import { autoDishes } from './autodishes.js';
 import { cardModel, renderCard } from './card.js';
 import { foodPlaces, FOOD_KINDS } from './food.js';
 import { placeInfo } from './wiki.js';
@@ -274,7 +275,7 @@ function renderDishes() {
   const key = region + state.lang;
   if (box.dataset.key === key) return;
   box.dataset.key = key;
-  box.querySelector('.dish-head').textContent = `${t('whatToEat', state.lang)} · ${REGIONS[region][state.lang].toUpperCase()}`;
+  box.querySelector('.dish-head').textContent = `${t('whatToEat', state.lang)} · ${REGIONS[region][state.lang].toUpperCase()}${REGIONS[region].auto ? ` · ${t('auto', state.lang)}` : ''}`;
   box.querySelector('.dish-row').innerHTML = dishesFor(region).map((d) => `<button data-dish="${esc(d.id)}">${esc(d.name)}</button>`).join('');
 }
 
@@ -283,7 +284,11 @@ let regionAsk = null;
 function lookUpRegion(o) {
   if (regionAsk && distanceM(regionAsk, o) < 3000) return;
   regionAsk = { lat: o.lat, lon: o.lon };
-  regionAt(o).then((p) => { if (p) { state.place = p; renderDishes(); } }).catch(() => setTimeout(() => { regionAsk = null; }, 30000));
+  regionAt(o).then((p) => {
+    if (!p) return;
+    state.place = p; renderDishes();
+    if (!dishRegionFor(o, p)) autoDishes(p.cc).then((k) => { if (k) renderDishes(); });
+  }).catch(() => setTimeout(() => { regionAsk = null; }, 30000));
 }
 
 function openDish(id) {
@@ -296,7 +301,7 @@ function openDish(id) {
   $('sheet-body').innerHTML = `<article class="card food dish">
 <div class="tag"><span class="t">${esc(t('whatToEat', state.lang))}</span><span></span></div>
 <h2>${esc(d.name)}</h2>
-<p class="blurb">${esc(d[state.lang] || d.en)}</p>
+<p class="blurb">${esc(d[state.lang] || d.en)}</p>${d.id.startsWith('auto-') ? `<p class="note">${esc(t('autoNote', state.lang))}</p>` : ''}
 <h3 class="sub">${esc(t('whereToEat', state.lang))}</h3>
 ${near.length ? `<ol class="list">${near.map(({ p, dd }) => `<li tabindex="0" class="food" data-id="${esc(p.id)}"><span class="nm">${esc(p.name.pt)}</span><span class="yr">${p.local ? '★ ' : ''}${fmtWay(dd)}</span></li>`).join('')}</ol>` : `<p class="status">${esc(t('noLocalFor', state.lang))}</p>`}
 <a class="maps" href="${esc(mapsSearch(d.q, from))}" target="_blank" rel="noopener">${esc(t('mapsSearch', state.lang))}</a>

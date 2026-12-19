@@ -138,7 +138,7 @@ Object.assign(REGIONS, WORLD);
 export function dishRegionFor(pos, place) {
   if (!place) return null;
   if (place.cc === 'PT') return regionOf(pos);
-  return regionByCode(place.iso) ?? (REGIONS[place.cc] ? place.cc : null);
+  return regionByCode(place.iso) ?? (REGIONS[place.cc] ? place.cc : REGIONS[`auto-${place.cc}`] ? `auto-${place.cc}` : null);
 }
 
 /** Where to take dishes from: a Portuguese region inside Portugal, otherwise the country code. */

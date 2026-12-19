@@ -469,3 +469,26 @@ def test_abroad_dishes_are_those_of_the_region_you_are_in(browser, url):
     assert "Carbonara" in names and "Carciofi alla giudia" in names
     pg.click("#dishes button:has-text('Carbonara')"); pg.wait_for_selector("#sheet:not([hidden])")
     assert "guanciale" in pg.inner_text("#sheet-body")
+
+
+WD_PL = {"results": {"bindings": [
+    {"d": {"value": "http://www.wikidata.org/entity/Q%d" % i}, "en": {"value": n}, "pt": {"value": n}, "den": {"value": "Polish dish"}, "cen": {"value": "Poland"}, "cpt": {"value": "Polónia"}}
+    for i, n in enumerate(["bigos", "żurek", "pierogi", "kotlet schabowy"], 1)]}}
+
+def test_country_without_a_list_gets_automatic_dishes_marked_as_such(browser, url):
+    pg = page(browser, {"latitude": 52.2297, "longitude": 21.0122}, overpass="down")
+    pg.unroute("**/nominatim.openstreetmap.org/**")
+    pg.route("**/nominatim.openstreetmap.org/**", lambda r: r.fulfill(status=200, content_type="application/json",
+        body=json.dumps({"address": {"country_code": "pl", "ISO3166-2-lvl4": "PL-14"}})))
+    pg.unroute("**/query.wikidata.org/**")
+    def wd_route(r):
+        body = WD_PL if "P495" in r.request.url or "P495" in (r.request.post_data or "") else {"results": {"bindings": []}}
+        r.fulfill(status=200, content_type="application/sparql-results+json", body=json.dumps(body))
+    pg.route("**/query.wikidata.org/**", wd_route)
+    pg.add_init_script("localStorage.setItem('lang','pt')")
+    pg.goto(url); pg.click("#mode-food")
+    pg.wait_for_selector("#dishes .dish-head:has-text('POLÓNIA')")
+    assert "AUTOMÁTICO" in pg.inner_text("#dishes .dish-head")
+    assert "bigos" in pg.locator("#dishes button").all_inner_texts()
+    pg.click("#dishes button:has-text('bigos')"); pg.wait_for_selector("#sheet:not([hidden])")
+    assert "não verificada" in pg.inner_text("#sheet-body")
