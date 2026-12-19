@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lisboa field guide — mockup</title>
+<meta name="claude:search" content="A phone app mockup for a field guide to Lisbon's buildings, gardens and notable trees. Three screens show a light map with your position and a museum-label card sliding up from the bottom. Minimal black type on an off-white label, like a museum caption or a city pokedex.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9e7e2,#151514);--label:#F7F5F0;--ink:#111;--mute:#6b6a66;--green:#2F6B3A;--map:#efede8;--block:#dcd9d2;--road:#fbfaf7}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:light-dark(#111,#eee);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{max-width:1240px;margin:0 auto;padding:20px 16px 8px}
+h1{font-size:32px;line-height:1.05;margin:0 0 6px;font-weight:600;letter-spacing:-.01em}
+header p{margin:0;color:light-dark(#555,#aaa);max-width:62ch}
+.note{font-size:13px;color:light-dark(#777,#999);margin-top:6px}
+nav{display:flex;gap:8px;padding:12px 16px 0;max-width:1240px;margin:0 auto;flex-wrap:wrap}
+nav button{font:500 14px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid light-dark(#bbb,#444);background:transparent;color:inherit;cursor:pointer}
+nav button[aria-current=true]{background:light-dark(#111,#eee);color:light-dark(#fff,#111);border-color:transparent}
+.rail{display:flex;gap:24px;overflow-x:auto;scroll-snap-type:x mandatory;padding:16px;max-width:1240px;margin:0 auto}
+.phone{flex:0 0 min(390px,88vw);scroll-snap-align:center;aspect-ratio:390/780;border-radius:36px;overflow:hidden;position:relative;background:var(--map);box-shadow:0 20px 50px -20px #0005;border:8px solid #111}
+.phone svg.map{position:absolute;inset:0;width:100%;height:100%}
+.top{position:absolute;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center}
+.chip{background:var(--label);color:var(--ink);font:500 12px Inter,sans-serif;padding:8px 12px;border-radius:18px;box-shadow:0 2px 8px #0002}
+.chip b{font-weight:600}
+.sheet{position:absolute;left:10px;right:10px;bottom:10px;background:var(--label);color:var(--ink);border-radius:20px;padding:18px 20px 16px;box-shadow:0 -4px 24px #0002}
+.grab{width:36px;height:4px;border-radius:2px;background:#cfccc5;margin:-8px auto 12px}
+.tag{display:flex;justify-content:space-between;font:400 11px "IBM Plex Mono",monospace;color:var(--mute)}
+.tag .t{color:var(--ink)}
+.garden .tag .t{color:var(--green)}
+.sheet h2{font-size:24px;line-height:1.1;font-weight:500;margin:22px 0 14px;letter-spacing:-.01em}
+.meta{font-size:13px;line-height:1.55}
+.meta div{display:flex;gap:10px}.meta span:first-child{width:72px;flex:none;color:var(--mute)}
+.blurb{font-size:13px;margin:14px 0 0;max-width:34ch}
+.sp{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.sp i{font:italic 12px Inter,sans-serif;border:1px solid #d6d3cc;border-radius:12px;padding:3px 9px}
+.garden .sp i{border-color:#2F6B3A55;color:var(--green)}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;font:400 11px "IBM Plex Mono",monospace;color:var(--mute)}
+.foot a{color:var(--ink)}
+.tree-row{display:flex;gap:14px;align-items:flex-end}
+.tree-row svg{flex:none;width:96px;height:96px}
+.lang{font:500 11px "IBM Plex Mono",monospace}
+.caption{max-width:1240px;margin:0 auto;padding:0 16px 32px;font-size:14px;color:light-dark(#555,#aaa)}
+</style>
+<header>
+  <h1>Lisboa field guide</h1>
+  <p>Point your phone down a street and the label for what is in front of you slides up: buildings, gardens and notable trees in one guide.</p>
+  <div class="note">Mockup for review · sample content, facts not yet verified</div>
+</header>
+<nav id="nav"></nav>
+<div class="rail" id="rail"></div>
+<p class="caption" id="cap"></p>
+
+<script>
+{
+const mapSVG=(focus)=>`<svg class="map" viewBox="0 0 390 780" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<rect width="390" height="780" fill="var(--map)"/>
+<g fill="var(--block)">
+<path d="M-10 40 L150 70 L140 190 L-10 170Z"/><path d="M180 60 L400 30 L400 150 L175 180Z"/>
+<path d="M-10 220 L120 235 L110 330 L-10 320Z"/><path d="M300 210 L400 200 L400 360 L295 365Z"/>
+<path d="M-10 520 L150 500 L160 640 L-10 650Z"/><path d="M190 500 L400 480 L400 620 L200 640Z"/>
+<path d="M-10 690 L400 670 L400 790 L-10 790Z"/>
+</g>
+<path d="M140 200 C170 205 280 195 290 205 L285 470 C240 480 160 470 135 465Z" fill="${focus==='garden'?'#cfe0cc':'#dfe6d9'}" stroke="${focus==='garden'?'#2F6B3A':'none'}" stroke-width="1.5"/>
+<g fill="#b9cbb3">${[[170,240],[205,260],[250,235],[180,320],[240,330],[265,400],[190,420],[220,380]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${7+(x%5)}"/>`).join('')}</g>
+<rect x="160" y="40" width="70" height="120" fill="${focus==='building'?'#111':'#c9c5bd'}" rx="2"/>
+${focus==='tree'?'<circle cx="232" cy="300" r="22" fill="none" stroke="#111" stroke-width="1.5"/><circle cx="232" cy="300" r="4" fill="#111"/>':''}
+<g stroke="var(--road)" stroke-width="14" fill="none" stroke-linecap="round"><path d="M-10 200 L400 185"/><path d="M-10 480 L400 470"/><path d="M125 -10 L120 800"/></g>
+<g transform="translate(${focus==='building'?'195 230':focus==='garden'?'205 300':'232 345'})">
+<path d="M0 0 L-28 -70 A75 75 0 0 1 28 -70Z" fill="#2a6bff22"/>
+<circle r="9" fill="#fff"/><circle r="6" fill="#2a6bff"/></g>
+</svg>`;
+
+const tree=`<svg viewBox="0 0 96 96" aria-label="Line drawing of a cypress trained as a wide parasol"><g fill="none" stroke="#111" stroke-width="1.1" stroke-linecap="round">
+<path d="M8 34 Q48 14 88 34"/><path d="M12 36 Q48 22 84 36"/>
+<path d="M48 36 V86"/><path d="M48 50 L30 36 M48 50 L66 36 M48 44 L20 35 M48 44 L76 35"/>
+${[18,26,34,42,50,58,66,74,82].map(x=>`<path d="M${x} 36 v8"/>`).join('')}
+<path d="M30 86 H66"/></g></svg>`;
+
+const screens=[
+ {id:'building',name:'Building',cls:'',where:'Facing north · 40 m',
+  tag:['BUILDING','1779–1790'],title:'Basílica da Estrela',
+  meta:[['Architects','Mateus Vicente de Oliveira, Reinaldo Manuel dos Santos'],['Style','Late Baroque · Neoclassical'],['Status','National Monument']],
+  blurb:'Built for Queen Maria I; the dome is one of the city\'s landmarks from the river.',src:'monumentos.gov.pt'},
+ {id:'garden',name:'Garden',cls:'garden',where:'You are inside',
+  tag:['GARDEN','1852'],title:'Jardim da Estrela',
+  meta:[['Design','unverified'],['Area','4.6 ha'],['Type','Romantic garden']],
+  blurb:'An English-style romantic garden of winding paths, a lake and a cast-iron bandstand.',
+  sp:['Ficus macrophylla','Celtis australis','Phoenix canariensis','Jacaranda mimosifolia'],src:'CML · Espaços verdes'},
+ {id:'tree',name:'Tree',cls:'',where:'Facing east · 12 m',
+  tag:['NOTABLE TREE','c. 1860'],title:'Cedro-do-Buçaco',tree:true,
+  meta:[['Species','Cupressus lusitanica'],['Crown','≈ 25 m across'],['Status','Public interest']],
+  blurb:'Trained for over a century on an iron frame into a single parasol you can stand under.',src:'ICNF · Arvoredo de interesse público'}
+];
+const card=s=>`<div class="sheet ${s.cls}"><div class="grab"></div>
+<div class="tag"><span class="t">${s.tag[0]}</span><span>${s.tag[1]}</span></div>
+${s.tree?`<div class="tree-row"><h2>${s.title}</h2>${tree}</div>`:`<h2>${s.title}</h2>`}
+<div class="meta">${s.meta.map(([k,v])=>`<div><span>${k}</span><span>${v==='unverified'?'<i style="color:#a05a00">unverified</i>':v}</span></div>`).join('')}</div>
+<p class="blurb">${s.blurb}</p>
+${s.sp?`<div class="sp">${s.sp.map(x=>`<i>${x}</i>`).join('')}</div>`:''}
+<div class="foot"><span>source · <a href="#">${s.src} ↗</a></span><span class="lang">EN / PT</span></div></div>`;
+const phone=s=>`<div class="phone" id="p-${s.id}">${mapSVG(s.id)}
+<div class="top"><span class="chip"><b>Estrela</b> · ${s.where}</span><span class="chip">All ▾</span></div>${card(s)}</div>`;
+
+const rail=document.getElementById('rail'),nav=document.getElementById('nav'),cap=document.getElementById('cap');
+rail.innerHTML=screens.map(phone).join('');
+nav.innerHTML=screens.map((s,i)=>`<button data-i="${i}" aria-current="${i===0}">${s.name}</button>`).join('');
+const caps=['The building in front of you: the blue wedge is where your phone points.','Standing inside a garden, its label wins over nearer buildings. Gardens carry the green accent and main species.','A notable tree gets a line drawing of its form.'];
+const set=i=>{nav.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-current',j===i));cap.textContent=caps[i]};
+set(0);
+nav.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;rail.children[i].scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});set(i)});
+rail.addEventListener('scroll',()=>{const r=rail.getBoundingClientRect();let best=0,d=1e9;[...rail.children].forEach((c,i)=>{const x=Math.abs(c.getBoundingClientRect().left+c.offsetWidth/2-(r.left+r.width/2));if(x<d){d=x;best=i}});set(best)},{passive:true});
+addEventListener('keydown',e=>{const cur=[...nav.children].findIndex(b=>b.getAttribute('aria-current')==='true');if(e.key==='ArrowRight'&&cur<2)nav.children[cur+1].click();if(e.key==='ArrowLeft'&&cur>0)nav.children[cur-1].click()});
+}
+</script>
+</body>
+</html>
