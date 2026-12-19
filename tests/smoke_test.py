@@ -33,7 +33,12 @@ def browser():
         yield b
         b.close()
 
-def page(browser, geo=None, overpass="ok"):
+CML_B = {"features": [{"id": 1, "properties": {"OBJECTID": 1, "MORADA": "Praça da Estrela, 12"},
+          "geometry": {"type": "Polygon", "coordinates": [[[g["lon"], g["lat"]] for g in sq(38.71317, -9.16060)]]}}]}
+CML_V = {"features": [{"properties": {"OBJECTID": 9, "DESIGNACAO": "Rua de João de Deus"},
+          "geometry": {"type": "MultiLineString", "coordinates": [[[-9.1615, 38.7128], [-9.1590, 38.7140]]]}}]}
+
+def page(browser, geo=None, overpass="ok", cml="down"):
     ctx = browser.new_context(viewport={"width": 390, "height": 844},
                               geolocation=geo, permissions=["geolocation"] if geo else [])
     pg = ctx.new_page()
@@ -42,6 +47,11 @@ def page(browser, geo=None, overpass="ok"):
         pg.route("**/overpass-api.de/**", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(FIXTURE)))
     else:
         pg.route("**/overpass-api.de/**", lambda r: r.fulfill(status=504, body="busy"))
+    if cml == "ok":
+        pg.route("**/Edificado_e_Vias/FeatureServer/0/**", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(CML_B)))
+        pg.route("**/Edificado_e_Vias/FeatureServer/1/**", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(CML_V)))
+    else:
+        pg.route("**/services.arcgis.com/**", lambda r: r.abort())
     pg.route("**/fonts.googleapis.com/**", lambda r: r.abort())
     return pg
 
@@ -79,6 +89,11 @@ def test_outside_zone_shows_nothing_mapped(browser, url):
     pg = page(browser, OUTSIDE); pg.goto(url)
     pg.wait_for_selector("#status:has-text('Nothing mapped here yet')")
     assert pg.locator("#list li").count() == 0
+
+def test_city_plan_source_is_used_first(browser, url):
+    pg = page(browser, BASILICA, overpass="down", cml="ok"); pg.goto(url)
+    pg.wait_for_selector("#plan path.bld.on")
+    assert "JOÃO DE DEUS" in pg.text_content("#plan text.sname").upper()
 
 def test_overpass_down_still_lists_places(browser, url):
     pg = page(browser, ESTRELA, overpass="down"); pg.goto(url)

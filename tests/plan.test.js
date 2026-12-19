@@ -67,3 +67,15 @@ test('one readable label per street name, on its longest way', () => {
   assert.equal(labels[0].id, 3);
   assert.ok(labels[0].label.angle > -90 && labels[0].label.angle <= 90);
 });
+
+test('a long street gets its label inside the drawing, not on a far segment', () => {
+  const longWay = way(9, { highway: 'yes', name: 'Avenida Longa' }, [[38.7135, -9.1700], [38.7135, -9.1650], [38.7136, -9.1600], [38.7137, -9.1598]]);
+  const p = buildPlan(o, [longWay], [], { radius: 70 });
+  const l = p.streets.find((s) => s.label).label;
+  assert.ok(Math.hypot(l.x, l.y) <= 70, `label at ${l.x},${l.y}`);
+});
+
+test('a street that never enters the drawing gets no label', () => {
+  const away = way(10, { highway: 'yes', name: 'Longe' }, [[38.7200, -9.1700], [38.7200, -9.1690]]);
+  assert.equal(buildPlan(o, [away], []).streets.filter((s) => s.label).length, 0);
+});

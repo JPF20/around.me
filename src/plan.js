@@ -18,18 +18,30 @@ const centroid = (pts) => {
 };
 const length = (pts) => pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
 
-function streetLabel(pts) {
+// Label on the longest segment inside the drawing (segment midpoint within r); null if none.
+function streetLabel(pts, r) {
   let best = null;
   for (let i = 1; i < pts.length; i++) {
     const [a, b] = [pts[i - 1], pts[i]];
-    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (!best || L > best.L) best = { L, a, b };
+    // clip the segment to the square view by sampling, keep the visible run
+    const vis = [];
+    for (let k = 0; k <= 20; k++) {
+      const x = a[0] + ((b[0] - a[0]) * k) / 20, y = a[1] + ((b[1] - a[1]) * k) / 20;
+      if (Math.hypot(x, y) <= r) vis.push([x, y]);
+    }
+    if (vis.length < 2) continue;
+    const [p, q] = [vis[0], vis.at(-1)];
+    const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (!best || L > best.L) best = { L, a: p, b: q };
   }
+  if (!best) return null;
   let angle = (Math.atan2(best.b[1] - best.a[1], best.b[0] - best.a[0]) * 180) / Math.PI;
   if (angle > 90) angle -= 180;
   if (angle <= -90) angle += 180;
-  return { x: (best.a[0] + best.b[0]) / 2, y: (best.a[1] + best.b[1]) / 2, angle };
+  return { x: (best.a[0] + best.b[0]) / 2, y: (best.a[1] + best.b[1]) / 2, angle, len: best.L };
 }
+const segLen = (l) => l.len;
+
 
 /**
  * Build the drawing for one spot.
@@ -47,9 +59,14 @@ export function buildPlan(origin, osm, places, { radius = 70, max = 9 } = {}) {
 
   const ways = osm.filter((e) => e.tags?.highway && e.tags?.name && e.geometry)
     .map((e) => ({ id: e.id, name: e.tags.name, pts: xyRing(e.geometry) }));
-  const longest = {};
-  for (const w of ways) if (!longest[w.name] || length(w.pts) > length(longest[w.name].pts)) longest[w.name] = w;
-  const streets = ways.map((w) => (longest[w.name] === w ? { ...w, label: streetLabel(w.pts) } : w));
+  const withLabel = ways.map((w) => ({ ...w, cand: streetLabel(w.pts, radius) }));
+  const best = {};
+  for (const w of withLabel) {
+    if (!w.cand) continue;
+    const vl = segLen(w.cand);
+    if (!best[w.name] || vl > best[w.name].vl || (vl === best[w.name].vl && length(w.pts) > length(best[w.name].w.pts))) best[w.name] = { w, vl };
+  }
+  const streets = withLabel.map(({ cand, ...w }) => (best[w.name]?.w.id === w.id ? { ...w, label: cand } : w));
 
   const inGarden = (p) => p.polygon && pointInPolygon(origin, p.polygon);
   const gardensNear = places.filter((p) => p.type === 'garden' && (inGarden(p) || distanceM(origin, p) <= radius * 2));
