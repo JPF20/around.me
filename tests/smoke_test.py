@@ -505,7 +505,7 @@ def test_installable_with_manifest_and_icons(browser, url):
     pg.goto(url); pg.wait_for_selector("#list li")
     href = pg.get_attribute("link[rel=manifest]", "href")
     m = pg.evaluate("(h) => fetch(h).then(r => r.json())", href)
-    assert m["display"] == "standalone" and m["start_url"]
+    assert m["display"] == "standalone" and m["start_url"] and m["name"] == "Around me"
     sizes = {i["sizes"] for i in m["icons"]}
     assert {"192x192", "512x512"} <= sizes
     for i in m["icons"]:
@@ -521,7 +521,7 @@ def test_opens_offline_after_first_visit(browser, url):
     assert pg.evaluate("!!navigator.serviceWorker.controller")
     pg.context.set_offline(True)
     pg.reload(); pg.wait_for_selector("#plan", timeout=5000)
-    assert "Field guide" in pg.title()
+    assert "Around me" in pg.title()
 
 def test_location_that_never_answers_still_draws_a_plan(browser, url):
     pg = page(browser)

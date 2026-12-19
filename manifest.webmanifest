@@ -1,6 +1,6 @@
 {
-  "name": "Field guide",
-  "short_name": "Field guide",
+  "name": "Around me",
+  "short_name": "Around me",
   "description": "A line-drawn plan of the street around you: heritage, gardens, trees and local food, with directions.",
   "start_url": "./",
   "scope": "./",
