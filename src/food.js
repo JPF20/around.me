@@ -8,9 +8,9 @@ const KIND = {
 export const FOOD_KINDS = ['local', 'restaurant', 'cafe', 'bar', 'bakery'];
 
 // International chains: never what this mode is for.
-const CHAINS = /\b(burger king|mc ?donald'?s|kfc|telepizza|pizza hut|domino'?s|starbucks|subway|h3|vitaminas|pans ?& ?company|taco bell|five guys|popeyes|wok to walk|ibo|starbucks|costa coffee|tim hortons|dunkin)\b/i;
+const CHAINS = /\b(burger king|mc ?donald'?s|kfc|telepizza|pizza hut|domino'?s|starbucks|subway|h3|vitaminas|pans ?& ?company|taco bell|five guys|popeyes|wok to walk|ibo|costa coffee|tim hortons|dunkin'?|nando'?s|vapiano|hard rock|wagamama|papa john'?s|pret a manger|carl'?s jr|chipotle|wendy'?s|tgi friday'?s|100 montaditos|vips|foster'?s hollywood|goiko|la tagliatella|autogrill|nordsee|ditsch|le pain quotidien|bagel ?brothers|sushi shop|cojean|big mamma|hippopotamus|buffalo grill|courtepaille|flunch|campanile|del arte)\b/i;
 // Names that usually mean regional, everyday food.
-const LOCAL = /\b(tasca|tascas|taberna|tabernas|adega|adegas|casa de pasto|petisco|petiscos|petiscaria|churrasqueira|marisqueira|cervejaria|tasquinha|venda|mercearia|casa de comidas|cozinha alentejana|alentejan[oa]|tradicional|típic[oa])\b/i;
+const LOCAL = /\b(tasca|tascas|taberna|tabernas|adega|adegas|casa de pasto|petisco|petiscos|petiscaria|churrasqueira|marisqueira|cervejaria|tasquinha|venda|mercearia|casa de comidas|cozinha alentejana|alentejan[oa]|tradicional|típic[oa]|trattoria|osteria|hostaria|locanda|enoteca|bacaro|fiaschetteria|bistrot|bistro|bouchon|estaminet|auberge|winstub|crêperie|creperie|gasthaus|gasthof|wirtshaus|brauhaus|bräuhaus|weinstube|stube|beisl|beisel|heuriger|beiz|taverna|tavern|ouzeri|ouzerie|mezedopoleio|psistaria|lokanta|meyhane|ocakbaşı|izakaya|shokudo|mesón|meson|bodega|asador|sidrería|sidreria|marisquería|venta|casa de comidas|eetcafé|eetcafe|hospoda|pivnice|bar mleczny|gostilna|konoba|kafana|pub)\b/i;
 export const isFoodTag = (v) => v in KIND;
 
 /** Map elements → food places (named only, one per name and spot). */

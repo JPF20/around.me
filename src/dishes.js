@@ -64,6 +64,78 @@ export const REGIONS = {
   ] },
 };
 
+// ---- other countries (by ISO code), for travellers
+Object.assign(REGIONS, {
+  ES: { en: 'Spain', pt: 'Espanha', dishes: [
+    { id: 'es-tortilla', name: 'Tortilla de patatas', q: 'tortilla de patatas', en: 'Thick potato-and-egg omelette, often with onion.', pt: 'Omelete grossa de batata e ovo, muitas vezes com cebola.' },
+    { id: 'es-paella', name: 'Paella', q: 'paella', en: 'Rice from Valencia cooked in a wide pan — best at lunch.', pt: 'Arroz valenciano feito em tacho largo — melhor ao almoço.' },
+    { id: 'es-jamon', name: 'Jamón ibérico', q: 'jamón ibérico', en: 'Cured ham from black Iberian pigs, cut thin by hand.', pt: 'Presunto de porco preto ibérico, cortado fino à mão.' },
+    { id: 'es-pulpo', name: 'Pulpo a la gallega', q: 'pulpo a la gallega', en: 'Octopus with paprika and olive oil, Galician style.', pt: 'Polvo com pimentão e azeite, à galega.' },
+    { id: 'es-croquetas', name: 'Croquetas', q: 'croquetas', en: 'Creamy croquettes, often of ham.', pt: 'Croquetes cremosos, muitas vezes de presunto.' },
+    { id: 'es-salmorejo', name: 'Salmorejo / gazpacho', q: 'salmorejo', en: 'Cold tomato soups of Andalusia.', pt: 'Sopas frias de tomate da Andaluzia.' },
+    { id: 'es-pintxos', name: 'Pintxos', q: 'pintxos', en: 'Basque bar snacks on bread, eaten standing.', pt: 'Petiscos bascos em pão, comidos ao balcão.' },
+    { id: 'es-churros', name: 'Churros con chocolate', q: 'churros con chocolate', en: 'Fried dough dipped in thick hot chocolate.', pt: 'Churros molhados em chocolate quente espesso.' },
+  ] },
+  IT: { en: 'Italy', pt: 'Itália', dishes: [
+    { id: 'it-pizza', name: 'Pizza napoletana', q: 'pizza napoletana', en: 'Soft, blistered wood-fired pizza from Naples.', pt: 'Pizza de forno a lenha, fofa e tostada, de Nápoles.' },
+    { id: 'it-carbonara', name: 'Carbonara', q: 'carbonara', en: 'Roman pasta with egg, pecorino, guanciale and pepper — no cream.', pt: 'Massa romana com ovo, pecorino, guanciale e pimenta — sem natas.' },
+    { id: 'it-cacio', name: 'Cacio e pepe', q: 'cacio e pepe', en: 'Roman pasta with pecorino and black pepper.', pt: 'Massa romana com pecorino e pimenta preta.' },
+    { id: 'it-risotto', name: 'Risotto alla milanese', q: 'risotto alla milanese', en: 'Saffron risotto from Milan.', pt: 'Risoto de açafrão de Milão.' },
+    { id: 'it-ragu', name: 'Tagliatelle al ragù', q: 'tagliatelle al ragù', en: 'Bologna’s slow meat sauce on fresh egg pasta.', pt: 'O ragu lento de Bolonha em massa fresca de ovo.' },
+    { id: 'it-arancini', name: 'Arancini', q: 'arancini', en: 'Fried Sicilian rice balls with a filling.', pt: 'Bolinhos de arroz recheados, fritos, da Sicília.' },
+    { id: 'it-fiorentina', name: 'Bistecca alla fiorentina', q: 'bistecca alla fiorentina', en: 'Thick T-bone steak, grilled rare, from Florence.', pt: 'Bife do lombo alto, mal passado, de Florença.' },
+    { id: 'it-gelato', name: 'Gelato', q: 'gelateria artigianale', en: 'Look for muted colours and metal tubs — a sign of real gelato.', pt: 'Procura cores discretas e cubas tapadas — sinal de gelado a sério.' },
+  ] },
+  FR: { en: 'France', pt: 'França', dishes: [
+    { id: 'fr-bourguignon', name: 'Bœuf bourguignon', q: 'boeuf bourguignon', en: 'Beef slow-braised in Burgundy red wine.', pt: 'Vaca estufada lentamente em vinho tinto da Borgonha.' },
+    { id: 'fr-coq', name: 'Coq au vin', q: 'coq au vin', en: 'Chicken braised in wine with mushrooms and bacon.', pt: 'Frango estufado em vinho com cogumelos e bacon.' },
+    { id: 'fr-steak', name: 'Steak frites', q: 'steak frites bistrot', en: 'Bistro steak and chips.', pt: 'Bife com batatas fritas de bistrô.' },
+    { id: 'fr-cassoulet', name: 'Cassoulet', q: 'cassoulet', en: 'White beans baked with sausage and duck, from the south-west.', pt: 'Feijão branco no forno com salsicha e pato, do sudoeste.' },
+    { id: 'fr-bouillabaisse', name: 'Bouillabaisse', q: 'bouillabaisse', en: 'Marseille fish stew with rouille.', pt: 'Sopa de peixe de Marselha com rouille.' },
+    { id: 'fr-crepes', name: 'Crêpes & galettes', q: 'crêperie', en: 'Sweet crêpes and buckwheat galettes from Brittany.', pt: 'Crepes doces e galettes de trigo-sarraceno da Bretanha.' },
+    { id: 'fr-croissant', name: 'Croissant', q: 'boulangerie artisanale', en: 'Buttery morning pastry — from a real boulangerie.', pt: 'Pastelaria de manteiga da manhã — de uma boulangerie a sério.' },
+  ] },
+  GR: { en: 'Greece', pt: 'Grécia', dishes: [
+    { id: 'gr-moussaka', name: 'Moussaka', q: 'moussaka', en: 'Baked layers of aubergine, minced meat and béchamel.', pt: 'Camadas de beringela, carne picada e bechamel no forno.' },
+    { id: 'gr-souvlaki', name: 'Souvlaki / gyros', q: 'souvlaki', en: 'Grilled skewers or sliced meat in pita.', pt: 'Espetadas grelhadas ou carne fatiada em pita.' },
+    { id: 'gr-horiatiki', name: 'Horiatiki', q: 'greek salad horiatiki', en: 'Village salad of tomato, cucumber, olives and feta.', pt: 'Salada de tomate, pepino, azeitonas e feta.' },
+    { id: 'gr-spanakopita', name: 'Spanakopita', q: 'spanakopita', en: 'Spinach and feta filo pie.', pt: 'Tarte de massa filo com espinafres e feta.' },
+    { id: 'gr-kleftiko', name: 'Kleftiko', q: 'kleftiko', en: 'Lamb slow-baked in paper with garlic and lemon.', pt: 'Borrego assado lentamente em papel, com alho e limão.' },
+    { id: 'gr-loukoumades', name: 'Loukoumades', q: 'loukoumades', en: 'Fried dough balls with honey.', pt: 'Bolinhas fritas com mel.' },
+  ] },
+  DE: { en: 'Germany', pt: 'Alemanha', dishes: [
+    { id: 'de-currywurst', name: 'Currywurst', q: 'currywurst', en: 'Sausage with curry ketchup — Berlin street food.', pt: 'Salsicha com ketchup de caril — comida de rua de Berlim.' },
+    { id: 'de-haxe', name: 'Schweinshaxe', q: 'schweinshaxe', en: 'Roast pork knuckle with crackling, Bavarian.', pt: 'Joelho de porco assado, estaladiço, da Baviera.' },
+    { id: 'de-spaetzle', name: 'Käsespätzle', q: 'käsespätzle', en: 'Soft egg noodles with melted cheese and onions, Swabian.', pt: 'Massa de ovo fofa com queijo derretido e cebola, da Suábia.' },
+    { id: 'de-brezel', name: 'Brezel', q: 'bäckerei brezel', en: 'Pretzel — with butter, for breakfast.', pt: 'Pretzel — com manteiga, ao pequeno-almoço.' },
+    { id: 'de-sauerbraten', name: 'Sauerbraten', q: 'sauerbraten', en: 'Beef pot-roast marinated in vinegar.', pt: 'Carne assada marinada em vinagre.' },
+    { id: 'de-kuchen', name: 'Kaffee und Kuchen', q: 'konditorei', en: 'Afternoon coffee and cake — Black Forest gateau, cheesecake.', pt: 'Café e bolo à tarde — Floresta Negra, cheesecake.' },
+  ] },
+  GB: { en: 'United Kingdom', pt: 'Reino Unido', dishes: [
+    { id: 'gb-fish', name: 'Fish and chips', q: 'fish and chips', en: 'Battered fish with thick chips — best from a chippy.', pt: 'Peixe panado com batatas grossas — melhor num “chippy”.' },
+    { id: 'gb-roast', name: 'Sunday roast', q: 'sunday roast pub', en: 'Roast meat with Yorkshire pudding and gravy, in a pub.', pt: 'Assado de domingo com Yorkshire pudding, num pub.' },
+    { id: 'gb-breakfast', name: 'Full English', q: 'full english breakfast', en: 'Eggs, bacon, sausage, beans and toast.', pt: 'Ovos, bacon, salsicha, feijão e torradas.' },
+    { id: 'gb-pie', name: 'Pie and mash', q: 'pie and mash', en: 'Meat pie with mashed potato and liquor sauce, East London.', pt: 'Empadão de carne com puré, do leste de Londres.' },
+    { id: 'gb-scone', name: 'Cream tea', q: 'cream tea scones', en: 'Scones with clotted cream and jam.', pt: 'Scones com natas espessas e compota.' },
+    { id: 'gb-curry', name: 'Curry', q: 'curry house', en: 'British-Indian curry houses are part of local life.', pt: 'As casas de caril anglo-indianas fazem parte da vida local.' },
+  ] },
+  CH: { en: 'Switzerland', pt: 'Suíça', dishes: [
+    { id: 'ch-fondue', name: 'Fondue', q: 'fondue', en: 'Melted cheese with bread to dip — winter, shared.', pt: 'Queijo derretido para molhar pão — no inverno, partilhado.' },
+    { id: 'ch-raclette', name: 'Raclette', q: 'raclette', en: 'Melted cheese scraped over potatoes and pickles.', pt: 'Queijo derretido raspado sobre batatas e pickles.' },
+    { id: 'ch-roesti', name: 'Rösti', q: 'rösti', en: 'Crisp grated-potato cake.', pt: 'Bolo estaladiço de batata ralada.' },
+    { id: 'ch-geschnetzeltes', name: 'Zürcher Geschnetzeltes', q: 'zürcher geschnetzeltes', en: 'Veal strips in cream and mushroom sauce, with rösti.', pt: 'Tiras de vitela em molho de natas e cogumelos, com rösti.' },
+    { id: 'ch-magronen', name: 'Älplermagronen', q: 'älplermagronen', en: 'Alpine macaroni with potato, cheese and apple sauce.', pt: 'Massa alpina com batata, queijo e puré de maçã.' },
+    { id: 'ch-capuns', name: 'Capuns', q: 'capuns', en: 'Chard leaves wrapped around spätzli dough, from Graubünden.', pt: 'Folhas de acelga com massa de spätzli, dos Grisões.' },
+    { id: 'ch-risotto', name: 'Risotto ticinese', q: 'risotto grotto ticino', en: 'In Ticino, eat risotto in a grotto.', pt: 'No Ticino, come-se risoto num “grotto”.' },
+  ] },
+});
+
+/** Where to take dishes from: a Portuguese region inside Portugal, otherwise the country code. */
+export function dishRegion(pos, cc) {
+  if (!cc || cc === 'PT') return regionOf(pos);
+  return REGIONS[cc] ? cc : null;
+}
+
 /** Rough region of Portugal for a position (null outside Portugal). */
 export function regionOf({ lat, lon }) {
   if (lon < -24 && lat > 36.5 && lat < 40) return 'acores';

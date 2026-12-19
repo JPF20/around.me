@@ -438,3 +438,21 @@ def test_pick_without_a_map_position_offers_google_maps_not_a_route(browser, url
     pg.wait_for_selector("#sheet .pick")
     assert pg.is_hidden("#go")
     assert pg.locator("#sheet a[href^='https://www.google.com/maps/search/Z%C3%A9+da+Mouraria']").count() == 1
+
+ROME = {"latitude": 41.8986, "longitude": 12.4769}
+WD_ROME = {"results": {"bindings": [
+    dict(wd("Q99", "Panteão", 12.4768, 41.8987, heritageLabel="patrimonio"), labelEn={"value": "Pantheon"}, cc={"value": "IT"}),
+    dict(wd("Q98", "Fontana di Trevi", 12.4833, 41.9009), labelEn={"value": "Trevi Fountain"}, cc={"value": "IT"}),
+]}}
+
+def test_abroad_names_follow_the_app_language_and_dishes_follow_the_country(browser, url):
+    pg = page(browser, ROME, overpass="down")
+    pg.unroute("**/query.wikidata.org/**")
+    pg.route("**/query.wikidata.org/**", lambda r: r.fulfill(status=200, content_type="application/sparql-results+json", body=json.dumps(WD_ROME)))
+    pg.add_init_script("localStorage.setItem('lang','en')")
+    pg.goto(url); pg.wait_for_selector("#list li")
+    assert first_name(pg) == "Pantheon"
+    pg.click("#lang"); pg.wait_for_selector("#list li:has-text('Panteão')")
+    pg.click("#mode-food"); pg.wait_for_selector("#dishes button")
+    assert "ITÁLIA" in pg.inner_text("#dishes .dish-head").upper()
+    assert "Carbonara" in pg.locator("#dishes button").all_inner_texts()

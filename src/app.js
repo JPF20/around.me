@@ -4,11 +4,11 @@ import { buildPlan, toLatLon, toXY, withinBox, readableAngle, screenToMap } from
 import { highlights, nextStep, stepLine, distanceToRoute, fetchRoute, SPEED, reachKm, transitLink } from './route.js';
 import { fetchOSM } from './osm.js';
 import { prefetchTiles, loadedTileElements, onTileLoaded } from './tiles.js';
-import { fetchWikidataPlaces } from './wikidata.js';
+import { fetchWikidataPlaces, countryOf } from './wikidata.js';
 import { cardModel, renderCard } from './card.js';
 import { foodPlaces, FOOD_KINDS } from './food.js';
 import { placeInfo } from './wiki.js';
-import { regionOf, dishesFor, findDish, mapsSearch, REGIONS } from './dishes.js';
+import { dishRegion, dishesFor, findDish, mapsSearch, REGIONS } from './dishes.js';
 import { applyPicks } from './picks.js';
 import { t } from './i18n.js';
 
@@ -264,7 +264,7 @@ async function maybeReroute() {
 
 function renderDishes() {
   const box = $('dishes');
-  const region = state.hungry && state.view ? regionOf(state.view) : null;
+  const region = state.hungry && state.view ? dishRegion(state.view, countryOf([...state.wd.values()], state.view)) : null;
   box.hidden = !region;
   if (!region) return;
   const key = region + state.lang;
