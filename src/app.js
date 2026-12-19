@@ -513,3 +513,6 @@ $('lang').onclick = () => {
 fetch('data/places.json').then((r) => r.json()).then((d) => { state.lisbon = d; rebuild(); }).catch(() => {});
 render();
 window.app = { state };
+
+// Installable app: keep the app on the phone for weak signal.
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

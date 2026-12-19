@@ -1,0 +1,16 @@
+{
+  "name": "Field guide",
+  "short_name": "Field guide",
+  "description": "A line-drawn plan of the street around you: heritage, gardens, trees and local food, with directions.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8eeee",
+  "theme_color": "#f8eeee",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

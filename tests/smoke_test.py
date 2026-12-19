@@ -499,3 +499,26 @@ def test_original_design_only_even_for_phones_that_tried_apple(browser, url):
     pg.goto(url + "?tema=apple"); pg.wait_for_selector("#list li")
     assert not pg.evaluate("document.documentElement.classList.contains('apple')")
     assert pg.evaluate("localStorage.getItem('theme')") is None
+
+def test_installable_with_manifest_and_icons(browser, url):
+    pg = page(browser)
+    pg.goto(url); pg.wait_for_selector("#list li")
+    href = pg.get_attribute("link[rel=manifest]", "href")
+    m = pg.evaluate("(h) => fetch(h).then(r => r.json())", href)
+    assert m["display"] == "standalone" and m["start_url"]
+    sizes = {i["sizes"] for i in m["icons"]}
+    assert {"192x192", "512x512"} <= sizes
+    for i in m["icons"]:
+        assert pg.evaluate("(s) => fetch(s).then(r => r.ok && r.headers.get('content-type').startsWith('image/png'))", i["src"])
+    assert pg.get_attribute("link[rel=apple-touch-icon]", "href")
+    assert pg.get_attribute("meta[name=apple-mobile-web-app-capable]", "content") == "yes"
+
+def test_opens_offline_after_first_visit(browser, url):
+    pg = page(browser)
+    pg.goto(url); pg.wait_for_selector("#list li")
+    assert pg.evaluate("Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise(r => setTimeout(() => r(false), 5000))])")
+    pg.reload(); pg.wait_for_selector("#list li")          # now controlled by the worker
+    assert pg.evaluate("!!navigator.serviceWorker.controller")
+    pg.context.set_offline(True)
+    pg.reload(); pg.wait_for_selector("#plan", timeout=5000)
+    assert "Field guide" in pg.title()
