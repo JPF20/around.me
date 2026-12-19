@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#efede8">
+<title>Lisboa field guide</title>
+<meta name="description" content="Point your phone down a street in Lisbon and see the label for the building, garden or notable tree in front of you.">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<div id="map" aria-label="Map"></div>
+
+<div class="top">
+  <span id="status" class="chip">Lisboa field guide</span>
+  <div class="tools">
+    <select id="filter" class="chip" aria-label="Filter">
+      <option value="all">All</option><option value="building">Buildings</option>
+      <option value="garden">Gardens</option><option value="tree">Trees</option>
+    </select>
+    <button id="lang" class="chip" aria-label="Language">EN / PT</button>
+  </div>
+</div>
+
+<div class="actions">
+  <button id="compass" class="chip" hidden>Enable compass</button>
+  <button id="locate" class="chip round" aria-label="Follow my location" hidden>◎</button>
+</div>
+
+<section id="sheet" aria-live="polite"><div class="grab"></div><div id="sheet-body"></div></section>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

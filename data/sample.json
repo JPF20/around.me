@@ -1,0 +1,96 @@
+[
+ {
+  "id": "jardim-estrela",
+  "type": "garden",
+  "lat": 38.7117,
+  "lon": -9.1607,
+  "year": 1852,
+  "polygon": [
+   [
+    -9.1625,
+    38.7127
+   ],
+   [
+    -9.1592,
+    38.7129
+   ],
+   [
+    -9.1589,
+    38.7107
+   ],
+   [
+    -9.1621,
+    38.7104
+   ],
+   [
+    -9.1625,
+    38.7127
+   ]
+  ],
+  "name": {
+   "en": "Jardim da Estrela"
+  },
+  "fields": {
+   "area": {
+    "value": "4.6 ha"
+   },
+   "kind": {
+    "value": {
+     "en": "Romantic garden",
+     "pt": "Jardim romântico"
+    }
+   }
+  },
+  "species": [
+   "Celtis australis",
+   "Phoenix canariensis"
+  ],
+  "blurb": {
+   "en": "Sample entry — not verified.",
+   "pt": "Entrada de exemplo — não verificada."
+  }
+ },
+ {
+  "id": "basilica-estrela",
+  "type": "building",
+  "lat": 38.71335,
+  "lon": -9.16033,
+  "year": "1779–1790",
+  "name": {
+   "en": "Basílica da Estrela"
+  },
+  "fields": {
+   "author": {
+    "value": "Mateus Vicente de Oliveira, Reinaldo Manuel dos Santos"
+   },
+   "status": {
+    "value": {
+     "en": "National Monument",
+     "pt": "Monumento Nacional"
+    }
+   }
+  },
+  "blurb": {
+   "en": "Sample entry — not verified.",
+   "pt": "Entrada de exemplo — não verificada."
+  }
+ },
+ {
+  "id": "cedro-principe-real",
+  "type": "tree",
+  "lat": 38.7166,
+  "lon": -9.1489,
+  "name": {
+   "en": "Cedro-do-Buçaco"
+  },
+  "fields": {
+   "species": {
+    "value": "Cupressus lusitanica"
+   }
+  },
+  "blurb": {
+   "en": "Sample entry — not verified.",
+   "pt": "Entrada de exemplo — não verificada."
+  }
+ }
+]
