@@ -1,0 +1,101 @@
+/* Apple-flavoured design test: same layout and line plan, system type, grouped lists,
+   frosted dock, rounded sheets, colour photos, light and dark following the phone. */
+html.apple{
+  --paper:#f2f2f7; --card:#fff; --ink:#1c1c1e; --ink2:#8e8e93; --mute:#8e8e93; --line:#d1d1d6;
+  --green:#248a3d; --food:#c93400; --blue:#007aff; --bld:#c7c7cc; --glass:rgba(249,249,251,.78); --fill:#e9e9ee;
+  --sf:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Helvetica Neue",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){html.apple{
+  --paper:#000; --card:#1c1c1e; --ink:#f2f2f7; --ink2:#8e8e93; --mute:#98989f; --line:#38383a;
+  --green:#30d158; --food:#ff9f0a; --blue:#0a84ff; --bld:#48484a; --glass:rgba(28,28,30,.78); --fill:#2c2c2e;
+}}
+html.apple,html.apple body{font:15px/1.45 var(--sf);-webkit-font-smoothing:antialiased;letter-spacing:-.01em}
+html.apple a,html.apple .link{color:var(--blue);text-decoration:none}
+html.apple .link{font:400 15px var(--sf)}
+html.apple .small{font-size:13px}
+
+/* header: large title */
+html.apple .head{border:0;padding:4px 4px 6px;font-size:13px;letter-spacing:0;color:var(--ink2);align-items:baseline}
+html.apple #title{font:700 28px/1.15 var(--sf);color:var(--ink);letter-spacing:-.02em;text-transform:lowercase}
+html.apple #title::first-letter{text-transform:uppercase}
+
+/* the plan: a rounded card, quiet lines, Maps-like pins */
+html.apple .fig{margin-top:10px}
+html.apple #plan{border:0;border-radius:20px;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.06)}
+html.apple #plan .road{stroke:var(--line);stroke-width:.6}
+html.apple #plan .road.major{stroke-width:1.2}
+html.apple #plan .bld{stroke:var(--bld);stroke-width:.4}
+html.apple #plan .bld.on{stroke:var(--ink);stroke-width:.8}
+html.apple #plan .gdn{fill:var(--green);fill-opacity:.14;stroke:var(--green);stroke-width:.4;stroke-dasharray:none}
+html.apple #plan .tree circle{fill:var(--green);fill-opacity:.18;stroke:none}
+html.apple #plan .tree path{stroke:var(--green)}
+html.apple #plan .sname{font:500 3px var(--sf);fill:var(--ink2);text-transform:none;letter-spacing:0}
+html.apple #plan .num circle{fill:var(--ink);stroke:var(--card);stroke-width:.8}
+html.apple #plan .num.g circle{fill:var(--green);stroke:var(--card)}
+html.apple #plan .num.f circle{fill:var(--food);stroke:var(--card)}
+html.apple #plan .num text,html.apple #plan .num.g text,html.apple #plan .num.f text{font:600 3.5px var(--sf);fill:#fff}
+html.apple #plan .me{fill:var(--blue);stroke:#fff;stroke-width:.9}
+html.apple #plan .me-ring{fill:var(--blue);fill-opacity:.14;stroke:none}
+html.apple #plan .facing{fill:var(--blue);opacity:.22}
+html.apple #plan .route{stroke:var(--blue);stroke-width:1.8;stroke-dasharray:none}
+html.apple #plan .target circle{stroke:var(--blue)}
+html.apple #plan .target circle+circle,html.apple #plan .edge path{fill:var(--blue)}
+html.apple #plan .meta{font:400 2.8px var(--sf);fill:var(--ink2)}
+html.apple #plan .scale{stroke:var(--ink2)}
+html.apple #plan .compass circle{fill:var(--card);stroke:var(--line)}
+html.apple figcaption{color:var(--ink2);font-size:13px;padding:0 4px}
+html.apple .plan-btn{border:0;border-radius:12px;background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);color:var(--blue);box-shadow:0 2px 10px rgba(0,0,0,.12)}
+
+/* inset grouped lists */
+html.apple .status{color:var(--ink2);font-size:13px;padding:0 4px}
+html.apple .list{background:var(--card);border-radius:14px;overflow:hidden;margin-top:8px}
+html.apple .list li{padding:12px 16px;border-bottom:.5px solid var(--line);font-size:15px;align-items:center;grid-template-columns:28px minmax(0,1fr) auto;gap:10px}
+html.apple .list li:last-child{border-bottom:0}
+html.apple .list li:hover,html.apple .list li:focus-visible{background:var(--fill)}
+html.apple .list .n{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--card);font-size:12px;font-weight:600}
+html.apple .list li.garden .n,html.apple .list li.tree .n{background:var(--green);color:#fff}
+html.apple .list li.food .n{background:var(--food);color:#fff}
+html.apple .list .yr{color:var(--ink2);font-size:13px}
+html.apple .list .front{background:var(--blue);color:#fff;border-radius:6px;font-size:11px;font-weight:600}
+html.apple #all .list li,html.apple .dish .list li{grid-template-columns:minmax(0,1fr) auto}
+html.apple #all section{margin-top:22px}
+html.apple #all h3,html.apple .dish .sub{font:600 13px var(--sf);letter-spacing:0;color:var(--ink2);border:0;padding:0 16px 6px;background:none;text-transform:lowercase}
+html.apple #all h3::first-letter,html.apple .dish .sub::first-letter{text-transform:uppercase}
+html.apple #all section.food h3,html.apple #all section.picks h3{color:var(--food);background:none;padding:0 16px 6px}
+
+/* dishes: capsules */
+html.apple .dish-head{font:600 13px var(--sf);letter-spacing:0;border:0;color:var(--ink2);padding:0 4px 2px}
+html.apple .dish-row button{border:0;border-radius:999px;background:color-mix(in srgb,var(--food) 14%,transparent);color:var(--food);font:500 15px var(--sf);min-height:36px;padding:0 14px}
+
+/* frosted dock with a segmented control */
+html.apple .dock{background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--line)}
+html.apple .dock-row{background:var(--fill);border-radius:12px;padding:3px;gap:3px}
+html.apple .dock-row button{border:0;border-radius:9px;min-height:44px;font:600 13px var(--sf);letter-spacing:0;color:var(--ink)}
+html.apple .dock-row button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
+html.apple #mode-food[aria-pressed=true]{color:var(--food)}
+html.apple .travel-btn span{font-size:10px;font-weight:600}
+html.apple .routebar{border:0;border-radius:14px;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.08);padding:10px 14px}
+html.apple .rb-next{font:600 17px/1.3 var(--sf)}
+html.apple .rb-meta{letter-spacing:0;color:var(--ink2)}
+
+/* sheets and cards */
+html.apple .bottom-sheet{background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px);border:0;border-radius:16px 16px 0 0;box-shadow:0 -4px 30px rgba(0,0,0,.14)}
+html.apple .bottom-sheet::before{width:36px;height:5px;border-radius:3px;background:var(--ink2);opacity:.45}
+html.apple .sheet-title{font:700 20px var(--sf);letter-spacing:0;text-transform:lowercase}
+html.apple .sheet-title::first-letter{text-transform:uppercase}
+html.apple .card{border:0}
+html.apple .tag{font:600 12px var(--sf);letter-spacing:.02em;color:var(--ink2)}
+html.apple .card h2{font:700 26px/1.15 var(--sf);letter-spacing:-.02em}
+html.apple .meta{background:var(--card);border-radius:12px;padding:2px 14px;font-size:15px}
+html.apple .meta div{border-bottom:.5px solid var(--line);padding:9px 0}
+html.apple .meta div:last-child{border:0}
+html.apple .blurb,html.apple .wiki p{font-size:15px}
+html.apple .wimg{border:0;border-radius:14px}
+html.apple .wimg img{filter:none;mix-blend-mode:normal;opacity:1;height:190px}
+html.apple .wimg::after{display:none}
+html.apple .wimg figcaption{border:0;border-radius:8px 0 0 0;background:var(--glass);color:var(--ink2)}
+html.apple .sp i{border:0;border-radius:999px;background:color-mix(in srgb,var(--green) 14%,transparent);font-style:normal}
+html.apple .pick{border:0;border-radius:12px;background:color-mix(in srgb,var(--food) 10%,var(--card))}
+html.apple .go{border-radius:14px;background:var(--blue);color:#fff;font:600 17px var(--sf);letter-spacing:0;min-height:50px}
+html.apple .dish a.maps{border:0;border-radius:14px;background:var(--fill);color:var(--blue);font:600 15px var(--sf)}
+html.apple .credit{color:var(--ink2);font-size:12px;padding:0 4px}

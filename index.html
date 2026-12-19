@@ -10,6 +10,18 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="src/style.css">
+<script>
+  // Design test: ?tema=apple (or ?tema=original) — remembered on this phone.
+  (function () {
+    var q = new URLSearchParams(location.search).get('tema'), k = 'theme';
+    try { if (q) localStorage.setItem(k, q); q = localStorage.getItem(k); } catch (e) {}
+    if (q === 'apple') {
+      document.documentElement.classList.add('apple');
+      document.write('<link rel="stylesheet" href="src/theme-apple.css">');
+      document.querySelector('meta[name=theme-color]').content = matchMedia('(prefers-color-scheme: dark)').matches ? '#000000' : '#f2f2f7';
+    }
+  })();
+</script>
 </head>
 <body>
 <main class="sheet">
@@ -38,7 +50,7 @@
   <button id="see-all" class="link see-all">see all ↓</button>
 
   <p class="credit">
-    <button id="lang" class="link small">EN · pt</button><br>
+    <button id="lang" class="link small">EN · pt</button> · <button id="theme" class="link small">design</button><br>
     Data: <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a> · <a href="https://dados.cm-lisboa.pt" target="_blank" rel="noopener">CML open data</a> (Lisbon) · plan © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> via <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>
   </p>
 </main>
