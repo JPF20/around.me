@@ -64,7 +64,7 @@ function statusText() {
   if (state.gps === 'denied') return t('noLocation', state.lang);
   if (!state.current) return 'Lisboa';
   const origin = state.mode === 'tap' ? state.tap : state.pos;
-  if (state.mode === 'gps' && origin && state.current.polygon) return state.current.name?.[state.lang] ?? state.current.name?.en;
+  if (state.mode === 'gps' && origin && state.current.polygon) return cardModel(state.current, state.lang).title || 'Lisboa';
   return 'Lisboa';
 }
 

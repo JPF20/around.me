@@ -33,3 +33,4 @@ button.chip{cursor:pointer}
 .foot a{color:var(--ink)}
 .empty{padding:8px 0 4px}.empty p{margin:0}.empty .sub{font-size:13px;color:var(--mute);margin-top:4px}
 [hidden]{display:none!important}
+.blurb .pt{font:400 10px "IBM Plex Mono",monospace;color:var(--mute)}

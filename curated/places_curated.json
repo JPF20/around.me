@@ -1,0 +1,22 @@
+{
+ "_note": "Hand-curated layer. Every entry with review=pending must be checked by João before launch.",
+ "overrides": {
+  "jardim-da-estrela": {"name": {"en": "Jardim da Estrela", "pt": "Jardim da Estrela"}, "review": "pending"},
+  "jardim-do-principe-real": {"name": {"en": "Jardim do Príncipe Real", "pt": "Jardim do Príncipe Real"}, "review": "pending"},
+  "basilica-da-estrela": {"name": {"en": "Basílica da Estrela", "pt": "Basílica da Estrela"}, "review": "pending"}
+ },
+ "trees": [
+  {"id": "ficus-principe-real", "notable": true, "review": "pending", "lat": 38.71675, "lon": -9.14911,
+   "name": {"en": "Moreton Bay fig, Príncipe Real", "pt": "Figueira-estranguladora do Príncipe Real"},
+   "species": "Ficus macrophylla", "common": "figueira-estranguladora", "trunk_cm": 796, "garden": "Jardim do Príncipe Real"},
+  {"id": "cipreste-principe-real", "notable": true, "review": "pending", "lat": 38.71623, "lon": -9.14840,
+   "name": {"en": "Bussaco cypress, Príncipe Real", "pt": "Cedro-do-Buçaco do Príncipe Real"},
+   "species": "Cupressus lusitanica", "common": "cipreste-português; cipreste-do-buçaco", "garden": "Jardim do Príncipe Real"},
+  {"id": "taxodio-campo-ourique", "notable": true, "review": "pending", "lat": 38.7181, "lon": -9.16531,
+   "name": {"en": "Bald cypress, Campo de Ourique", "pt": "Taxódio do Jardim da Parada"},
+   "species": "Taxodium distichum", "common": "taxódio-de-folha-caduca", "trunk_cm": 710, "garden": "Jardim Teófilo de Braga"},
+  {"id": "lodao-estrela", "notable": true, "review": "pending", "lat": 38.71457, "lon": -9.1583,
+   "name": {"en": "Nettle tree, Jardim da Estrela", "pt": "Lódão-bastardo do Jardim da Estrela"},
+   "species": "Celtis australis", "common": "lódão-bastardo", "trunk_cm": 396, "garden": "Jardim da Estrela"}
+ ]
+}

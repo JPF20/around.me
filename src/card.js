@@ -1,7 +1,14 @@
 import { t } from './i18n.js';
 
-const pick = (obj, lang) => (obj == null ? '' : typeof obj === 'string' ? obj : obj[lang] ?? obj.en ?? '');
+const pick = (obj, lang) => (obj == null ? '' : typeof obj === 'string' ? obj : obj[lang] ?? obj.en ?? obj.pt ?? '');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+// Blurb: the requested language, then EN, then PT (marked, so the page can label it).
+function blurbFor(b, lang) {
+  if (!b) return {};
+  for (const l of [lang, 'en', 'pt']) if (b[l]) return { blurb: b[l], blurbLang: l };
+  return {};
+}
 
 /** Plain data for one card in one language. */
 export function cardModel(place, lang = 'en') {
@@ -19,7 +26,7 @@ export function cardModel(place, lang = 'en') {
     title: pick(place.name, lang),
     lines, unverified, sources,
     species: place.species,
-    blurb: pick(place.blurb, lang) || undefined,
+    ...blurbFor(place.blurb, lang),
   };
 }
 
@@ -34,7 +41,7 @@ export function renderCard(m, lang = 'en') {
 <div class="tag"><span class="t">${esc(type)}</span><span>${esc(year)}</span></div>
 <h2>${esc(m.title)}</h2>
 <div class="meta">${rows}</div>
-${m.blurb ? `<p class="blurb">${esc(m.blurb)}</p>` : ''}
+${m.blurb ? `<p class="blurb"${m.blurbLang !== lang ? ` lang="${m.blurbLang}"` : ''}>${esc(m.blurb)}${m.blurbLang !== lang ? ` <span class="pt">(PT)</span>` : ''}</p>` : ''}
 ${m.species?.length ? `<div class="sp">${m.species.map((s) => `<i>${esc(s)}</i>`).join('')}</div>` : ''}
 ${m.unverified.length ? `<p class="unv">${esc(t('unverified', lang))}: ${m.unverified.map((k) => esc(t('f.' + k, lang))).join(', ')}</p>` : ''}
 <div class="foot">${m.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)} ↗</a>`).join(' · ')}</div>

@@ -3,7 +3,7 @@ const S = {
   en: {
     'type.building': 'BUILDING', 'type.garden': 'GARDEN', 'type.tree': 'NOTABLE TREE',
     'f.author': 'Architect', 'f.designer': 'Design', 'f.style': 'Style', 'f.status': 'Status',
-    'f.area': 'Area', 'f.kind': 'Type', 'f.species': 'Species', 'f.crown': 'Crown',
+    'f.area': 'Area', 'f.address': 'Address', 'f.official': 'Official name', 'f.award': 'Award', 'f.recorded': 'Trees', 'f.common': 'Common name', 'f.trunk': 'Trunk', 'f.garden': 'In', 'f.kind': 'Type', 'f.species': 'Species', 'f.crown': 'Crown',
     'source': 'source', 'unverified': 'unverified',
     'nothing': 'Nothing mapped here yet.', 'pilot': 'Pilot area: Estrela · Lapa · Príncipe Real',
     'noLocation': 'Location is off. Tap the map to explore.', 'compass': 'Enable compass',
@@ -12,7 +12,7 @@ const S = {
   pt: {
     'type.building': 'EDIFÍCIO', 'type.garden': 'JARDIM', 'type.tree': 'ÁRVORE NOTÁVEL',
     'f.author': 'Arquiteto', 'f.designer': 'Projeto', 'f.style': 'Estilo', 'f.status': 'Classificação',
-    'f.area': 'Área', 'f.kind': 'Tipo', 'f.species': 'Espécie', 'f.crown': 'Copa',
+    'f.area': 'Área', 'f.address': 'Morada', 'f.official': 'Nome oficial', 'f.award': 'Prémio', 'f.recorded': 'Árvores', 'f.common': 'Nome comum', 'f.trunk': 'Tronco', 'f.garden': 'Em', 'f.kind': 'Tipo', 'f.species': 'Espécie', 'f.crown': 'Copa',
     'source': 'fonte', 'unverified': 'por verificar',
     'nothing': 'Ainda nada mapeado aqui.', 'pilot': 'Zona piloto: Estrela · Lapa · Príncipe Real',
     'noLocation': 'Localização desligada. Toca no mapa para explorar.', 'compass': 'Ativar bússola',

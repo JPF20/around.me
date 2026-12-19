@@ -62,3 +62,18 @@ test('t falls back to EN and never returns undefined', () => {
   assert.equal(t('only.en.key', 'pt'), 'only.en.key');
   assert.equal(t('type.tree', 'pt'), 'ÁRVORE NOTÁVEL');
 });
+
+test('EN request with only a PT blurb shows it, marked as PT', () => {
+  const m = cardModel({ ...building, blurb: { pt: 'Texto da CML.' } }, 'en');
+  assert.equal(m.blurb, 'Texto da CML.');
+  assert.equal(m.blurbLang, 'pt');
+});
+
+test('new field labels are translated', () => {
+  assert.equal(t('f.address', 'en'), 'Address');
+  assert.equal(t('f.award', 'pt'), 'Prémio');
+});
+
+test('EN request with only name.pt falls back to the PT name', () => {
+  assert.equal(cardModel({ ...building, name: { pt: 'Jardim da Burra' } }, 'en').title, 'Jardim da Burra');
+});

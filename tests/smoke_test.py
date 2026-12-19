@@ -82,3 +82,15 @@ def test_ios_compass_button_shows_and_hides_after_tap(browser, url):
     pg.click("#compass")
     pg.wait_for_selector("#compass", state="hidden")
     assert pg.inner_text("#sheet h2") == "Jardim da Estrela"  # falls back to nearest/inside
+
+def test_real_data_inside_estrela_garden(browser, url):
+    pg = page(browser, {"latitude": 38.7148, "longitude": -9.1592})
+    pg.goto(url.split("?")[0])
+    pg.wait_for_selector("#sheet .card h2")
+    assert pg.inner_text("#sheet h2") == "Jardim da Estrela"
+
+def test_status_chip_never_blank_or_undefined(browser, url):
+    pg = page(browser, {"latitude": 38.7148, "longitude": -9.1592})
+    pg.goto(url.split("?")[0]); pg.wait_for_selector("#sheet .card h2")
+    txt = pg.inner_text("#status").strip()
+    assert txt and "undefined" not in txt
