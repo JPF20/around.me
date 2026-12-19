@@ -1,7 +1,7 @@
 // UI: a drawn plan you can drag around + numbered list + label card.
 import { pickInFront, distanceM } from './geo.js';
 import { buildPlan, toLatLon, toXY, withinBox } from './plan.js';
-import { highlights, nextStep, stepText, distanceToRoute, fetchRoute } from './route.js';
+import { highlights, nextStep, stepLine, distanceToRoute, fetchRoute } from './route.js';
 import { fetchOSM } from './osm.js';
 import { prefetchTiles } from './tiles.js';
 import { fetchWikidataPlaces } from './wikidata.js';
@@ -154,8 +154,7 @@ function renderRouteBar() {
   if (state.pos && distanceM(state.pos, r.target) < 25) { $('rb-next').textContent = t('arrived', state.lang); $('rb-meta').textContent = ''; return; }
   const left = routeRemaining();
   const n = nextStep(r, here);
-  const step = stepText(n.step, state.lang, title);
-  $('rb-next').textContent = n.step.type === 'arrive' ? step : `${step} · ${t('in', state.lang)} ${fmtDist(n.inM).toLowerCase()}`;
+  $('rb-next').textContent = stepLine(n, state.lang, title);
   $('rb-meta').textContent = `${fmtDist(left)} · ${Math.max(1, Math.round(left / 1.25 / 60))} ${t('min', state.lang)}`;
 }
 

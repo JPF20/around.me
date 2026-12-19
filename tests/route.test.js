@@ -53,3 +53,12 @@ test('distance to the route detects going off course', () => {
   assert.ok(distanceToRoute(route, { lat: 38.0118, lon: -7.8690 }) < 2);
   assert.ok(distanceToRoute(route, { lat: 38.0130, lon: -7.8700 }) > 100);
 });
+
+import { stepLine } from '../src/route.js';
+test('a manoeuvre right here says "now", otherwise "in N m"', () => {
+  const s = { type: 'turn', modifier: 'right', name: '' };
+  assert.equal(stepLine({ step: s, inM: 3 }, 'en', 'X'), 'Turn right · now');
+  assert.equal(stepLine({ step: s, inM: 3 }, 'pt', 'X'), 'Vira à direita · agora');
+  assert.equal(stepLine({ step: s, inM: 42 }, 'en', 'X'), 'Turn right · in 40 m');
+  assert.equal(stepLine({ step: { type: 'arrive' }, inM: 42 }, 'en', 'X'), 'Arrive at X');
+});

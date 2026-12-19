@@ -101,3 +101,12 @@ export async function fetchRoute(a, b) {
     steps: r.legs.flatMap((l) => l.steps).map((s) => ({ type: s.maneuver.type, modifier: s.maneuver.modifier ?? '', name: s.name ?? '', loc: s.maneuver.location })),
   };
 }
+
+/** "Turn right · in 40 m" / "· now" when it's right here. */
+export function stepLine(n, lang, target) {
+  const text = stepText(n.step, lang, target);
+  if (n.step.type === 'arrive') return text;
+  if (n.inM < 10) return `${text} · ${lang === 'pt' ? 'agora' : 'now'}`;
+  const m = n.inM < 1000 ? `${Math.round(n.inM / 10) * 10} m` : `${(n.inM / 1000).toFixed(1)} km`;
+  return `${text} · ${lang === 'pt' ? 'daqui a' : 'in'} ${m}`;
+}
