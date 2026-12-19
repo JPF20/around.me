@@ -400,8 +400,15 @@ function setView(o, mode) { state.view = o; state.mode = mode; rebuild(); schedu
 // ---- location (a ?at=lat,lon link pins the spot)
 const at = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(new URLSearchParams(location.search).get('at') || '');
 if (at) setView({ lat: +at[1], lon: +at[2] }, 'free');
+// Start at the last spot this phone was, while the GPS warms up.
+let last = null;
+try { last = JSON.parse(localStorage.getItem('lastPos')); } catch {}
+if (!state.view && last && Number.isFinite(last.lat) && Number.isFinite(last.lon)) setView({ lat: last.lat, lon: last.lon }, 'follow');
+// A GPS that never answers (an iPhone app waiting on permission) must not leave the plan empty.
+setTimeout(() => { if (!state.view) { state.note = t('fallback', state.lang); setView(ESTRELA, 'free'); } }, 6000);
 navigator.geolocation?.watchPosition((g) => {
   state.pos = { lat: g.coords.latitude, lon: g.coords.longitude };
+  try { localStorage.setItem('lastPos', JSON.stringify(state.pos)); } catch {}
   state.acc = g.coords.accuracy;
   if (state.note === t('fallback', state.lang)) state.note = '';
   if (state.mode === 'follow') setView(state.pos, 'follow'); else rebuild();

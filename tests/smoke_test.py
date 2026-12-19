@@ -522,3 +522,15 @@ def test_opens_offline_after_first_visit(browser, url):
     pg.context.set_offline(True)
     pg.reload(); pg.wait_for_selector("#plan", timeout=5000)
     assert "Field guide" in pg.title()
+
+def test_location_that_never_answers_still_draws_a_plan(browser, url):
+    pg = page(browser)
+    pg.add_init_script("navigator.geolocation.watchPosition = () => 1")   # like an iPhone app waiting on GPS forever
+    pg.goto(url)
+    pg.wait_for_selector("#list li", timeout=12000)
+
+def test_opens_at_the_last_known_spot_while_gps_warms_up(browser, url):
+    pg = page(browser)
+    pg.add_init_script("navigator.geolocation.watchPosition = () => 1; localStorage.setItem('lastPos', JSON.stringify({lat: 38.0151, lon: -7.8632}))")
+    pg.goto(url)
+    pg.wait_for_selector("#list li:has-text('Castelo de Beja')", timeout=4000)
