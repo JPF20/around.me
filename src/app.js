@@ -29,7 +29,7 @@ function draw() {
   const bits = [];
   bits.push(`<defs><pattern id="dots" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".35" fill="#3f6b4a" opacity=".55"/></pattern>
 <clipPath id="clip"><rect x="-75" y="-75" width="150" height="150"/></clipPath></defs><g clip-path="url(#clip)">`);
-  for (const g of p.gardens) bits.push(`<path class="gdn" data-id="${esc(g.placeId)}" d="${pathD(g.pts)}"/>`);
+  for (const g of p.gardens) bits.push(`<path class="gdn" d="${pathD(g.pts)}"/>`);
   for (const b of p.buildings) bits.push(`<path class="bld${b.placeId ? ' on' : ''}"${b.placeId ? ` data-id="${esc(b.placeId)}"` : ''} d="${pathD(b.pts)}"/>`);
   for (const s of p.streets) {
     if (!s.label) continue;

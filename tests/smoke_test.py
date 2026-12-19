@@ -123,3 +123,10 @@ def test_no_console_errors_and_no_undefined(browser, url):
     pg.goto(url); pg.wait_for_selector("#plan path.bld")
     assert errs == []
     assert "undefined" not in pg.inner_text("body")
+
+def test_tapping_garden_fill_moves_the_plan(browser, url):
+    pg = page(browser, ESTRELA); pg.goto(url); pg.wait_for_selector("#plan path.gdn")
+    box = pg.locator("#plan").bounding_box()
+    pg.mouse.click(box["x"] + box["width"] * 0.2, box["y"] + box["height"] * 0.8)
+    pg.wait_for_selector("#status:has-text('Showing the spot you tapped')")
+    assert pg.is_hidden("#sheet")
