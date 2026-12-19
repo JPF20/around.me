@@ -7,6 +7,7 @@ import { prefetchTiles, loadedTileElements, onTileLoaded } from './tiles.js';
 import { fetchWikidataPlaces } from './wikidata.js';
 import { cardModel, renderCard } from './card.js';
 import { foodPlaces, FOOD_KINDS } from './food.js';
+import { placeInfo } from './wiki.js';
 import { t } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -153,11 +154,32 @@ function showTab(which) {
 }
 
 let cardId = null;
+
+async function fillWiki(place, id) {
+  const card = $('sheet-body').querySelector('.card');
+  const slot = document.createElement('div');
+  slot.className = 'wiki loading';
+  card.querySelector('h2').after(slot);
+  const info = await placeInfo(place, state.lang);
+  if (cardId !== id || !slot.isConnected) return;
+  slot.classList.remove('loading');
+  if (!info) { slot.remove(); return; }
+  const other = info.lang && info.lang !== state.lang ? ` <span class="pt">(${esc(info.lang.toUpperCase())})</span>` : '';
+  slot.innerHTML = (info.image ? `<figure class="wimg"><img src="${esc(info.image)}" alt="" loading="lazy" decoding="async"><figcaption>${info.imagePage ? `<a href="${esc(info.imagePage)}" target="_blank" rel="noopener">${esc(t('photo', state.lang))} ↗</a>` : esc(t('photo', state.lang))}</figcaption></figure>` : '')
+    + (info.text ? `<p>${esc(info.text)}${other} <a href="${esc(info.url)}" target="_blank" rel="noopener">Wikipedia ↗</a></p>` : '');
+  const fig = slot.querySelector('.wimg');
+  if (fig) {
+    fig.querySelector('img').addEventListener('error', () => fig.remove());
+    fig.addEventListener('click', (e) => { if (e.target.closest('a')) return; fig.classList.toggle('colour'); });
+  }
+  if (info.text) card.querySelector('.blurb')?.remove(); // the city's one-liner gives way to the article
+}
 function openCard(id) {
   const place = anyPlace(id);
   if (!place) return;
   cardId = id;
   $('sheet-body').innerHTML = renderCard(cardModel(place, state.lang), state.lang);
+  if (place.type !== 'food') fillWiki(place, id);
   $('sheet').hidden = false;
   $('back').focus();
 }

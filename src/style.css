@@ -123,3 +123,12 @@ figcaption{font-size:12px;margin-top:8px}
 .bottom-sheet .card h2{margin:14px 0 12px}
 .go{position:sticky;bottom:0;display:block;width:100%;margin-top:18px;min-height:52px;font:500 14px "IBM Plex Mono",monospace;letter-spacing:.04em;color:var(--paper);background:var(--ink);border:0;cursor:pointer}
 .bottom-sheet.tall{bottom:var(--dock-h,96px);max-height:calc(100vh - var(--dock-h,96px) - 40px);box-shadow:0 -12px 30px #7d294422}
+.wiki{margin:4px 0 14px}
+.wiki.loading{min-height:24px;background:repeating-linear-gradient(90deg,var(--line) 0 6px,transparent 6px 12px) bottom/100% 1px no-repeat}
+.wiki p{font-size:13px;line-height:1.55;margin:10px 0 0}
+.wimg{margin:0;position:relative;border:1.5px solid var(--ink);background:var(--paper);cursor:pointer;overflow:hidden}
+.wimg img{display:block;width:100%;height:160px;object-fit:cover;filter:grayscale(1) contrast(1.1) brightness(1.05);mix-blend-mode:multiply;opacity:.9;transition:filter .3s}
+.wimg::after{content:"";position:absolute;inset:0;background:var(--ink);mix-blend-mode:screen;opacity:.35;pointer-events:none;transition:opacity .3s}
+.wimg.colour img{filter:none;mix-blend-mode:normal;opacity:1}
+.wimg.colour::after{opacity:0}
+.wimg figcaption{position:absolute;right:0;bottom:0;background:var(--paper);font-size:10px;padding:2px 6px;border-top:1px solid var(--ink);border-left:1px solid var(--ink)}

@@ -60,7 +60,13 @@ OSRM = {"code": "Ok", "routes": [{"distance": 420, "duration": 300,
         {"maneuver": {"type": "turn", "modifier": "left", "location": [-7.8632, 38.0152]}, "name": "Rua do Castelo"},
         {"maneuver": {"type": "arrive", "location": [-7.8634, 38.0153]}, "name": ""}]}]}]}
 
+import base64
+PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
 ROUTED = []
+SUMMARY = {"type": "standard", "extract": "A Basílica da Estrela é uma basílica em Lisboa. Foi mandada construir por D. Maria I. Tem uma cúpula visível do rio. Esta quarta frase não deve aparecer.",
+           "thumbnail": {"source": "https://upload.wikimedia.org/x/thumb.jpg"}, "content_urls": {"mobile": {"page": "https://pt.m.wikipedia.org/wiki/Bas%C3%ADlica_da_Estrela"}}}
+ENTITY = {"entities": {"Q1": {"sitelinks": {"ptwiki": {"title": "Castelo de Beja"}},
+          "claims": {"P18": [{"mainsnak": {"datavalue": {"value": "Castelo de Beja.jpg"}}}]}}}}
 def page(browser, geo=None, overpass="ok", cml="down"):
     ctx = browser.new_context(viewport={"width": 390, "height": 844},
                               geolocation=geo, permissions=["geolocation"] if geo else [])
@@ -82,6 +88,12 @@ def page(browser, geo=None, overpass="ok", cml="down"):
         ROUTED.append(r.request.url)
         r.fulfill(status=200, content_type="application/json", body=json.dumps(OSRM))
     pg.route("**/routing.openstreetmap.de/**", osrm)
+    pg.route("**/*.wikipedia.org/w/api.php**", lambda r: r.fulfill(status=200, content_type="application/json",
+        body=json.dumps({"query": {"geosearch": [{"title": "Basílica da Estrela", "dist": 20}] if "pt.wikipedia" in r.request.url else []}})))
+    pg.route("**/*.wikipedia.org/api/rest_v1/page/summary/**", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(SUMMARY)))
+    pg.route("**/www.wikidata.org/wiki/Special:EntityData/**", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(ENTITY)))
+    pg.route("**/upload.wikimedia.org/**", lambda r: r.fulfill(status=200, content_type="image/png", body=PNG))
+    pg.route("**/commons.wikimedia.org/**", lambda r: r.fulfill(status=200, content_type="image/png", body=PNG))
     pg.route("**/query.wikidata.org/**", lambda r: r.fulfill(status=200, content_type="application/sparql-results+json", body=json.dumps(WIKIDATA)))
     return pg
 
@@ -361,3 +373,24 @@ def test_no_emoji_icons(browser, url):
     import re
     pg = page(browser, BASILICA); pg.goto(url); pg.wait_for_selector("#plan path.bld")
     assert not re.search("[\U0001F300-\U0001FAFF]", pg.inner_text("body"))
+
+
+def test_card_shows_wikipedia_summary_and_a_small_image(browser, url):
+    pg = page(browser, BASILICA); pg.goto(url); pg.wait_for_selector("#list li")
+    pg.click("#list li:has-text('Basílica')"); pg.wait_for_selector("#sheet .wiki p")
+    txt = pg.inner_text("#sheet .wiki p")
+    assert "mandada construir por D. Maria I" in txt and "quarta frase" not in txt
+    assert pg.locator("#sheet .wiki a[href*='wikipedia.org']").count() >= 1
+    assert pg.get_attribute("#sheet .wiki img", "src") == "https://upload.wikimedia.org/x/thumb.jpg"
+
+def test_wikidata_place_uses_its_own_article_and_commons_photo(browser, url):
+    pg = page(browser, BEJA, overpass="down"); pg.goto(url); pg.wait_for_selector("#list li")
+    pg.click("#list li:first-child"); pg.wait_for_selector("#sheet .wiki img")
+    assert "Castelo%20de%20Beja.jpg" in pg.get_attribute("#sheet .wiki img", "src")
+    assert pg.locator("#sheet .wiki a[href*='commons.wikimedia.org/wiki/File:']").count() == 1
+
+def test_tapping_the_photo_shows_it_in_colour(browser, url):
+    pg = page(browser, BASILICA); pg.goto(url); pg.wait_for_selector("#list li")
+    pg.click("#list li:has-text('Basílica')"); pg.wait_for_selector("#sheet .wiki img")
+    pg.click("#sheet .wiki .wimg")
+    assert "colour" in pg.get_attribute("#sheet .wiki .wimg", "class")
