@@ -19,7 +19,7 @@ const state = {
   lisbon: [], wd: new Map(), wdCells: new Set(), lang: 'en',
   pos: null, acc: null, heading: null,
   view: null, mode: 'follow', // 'follow' keeps the view on you; 'free' after a drag or a pinned link
-  osm: [], plan: null, note: '', busy: '', route: null,
+  osm: [], plan: null, note: '', busy: '', route: null, wdTries: {},
 };
 try { state.lang = localStorage.getItem('lang') || 'en'; } catch {}
 
@@ -229,7 +229,12 @@ async function loadWikidata(o) {
   try {
     for (const p of await fetchWikidataPlaces(o)) state.wd.set(p.id, p);
     if (state.note === t('noHeritage', state.lang)) state.note = '';
-  } catch { state.wdCells.delete(cell); state.note = t('noHeritage', state.lang); }
+  } catch {
+    state.wdCells.delete(cell);
+    state.note = t('noHeritage', state.lang);
+    const tries = (state.wdTries[cell] = (state.wdTries[cell] || 0) + 1);
+    if (tries < 4) setTimeout(() => state.view && loadWikidata(state.view), 3000 * tries);
+  }
   state.busy = '';
   rebuild();
 }

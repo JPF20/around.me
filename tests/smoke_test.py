@@ -239,3 +239,15 @@ def test_list_only_shows_places_nearby(browser, url):
     pg = page(browser, BEJA, overpass="down"); pg.goto(url); pg.wait_for_selector("#list li")
     pg.click("#tab-list"); pg.wait_for_selector("#all li")
     assert "Jardim da Estrela" not in pg.inner_text("#all")
+
+def test_wikidata_failure_is_retried(browser, url):
+    pg = page(browser, BEJA, overpass="down")
+    calls = {"n": 0}
+    def flaky(r):
+        calls["n"] += 1
+        if calls["n"] == 1: r.fulfill(status=503, body="busy")
+        else: r.fulfill(status=200, content_type="application/sparql-results+json", body=json.dumps(WIKIDATA))
+    pg.unroute("**/query.wikidata.org/**"); pg.route("**/query.wikidata.org/**", flaky)
+    pg.goto(url)
+    pg.wait_for_selector("#list li", timeout=15000)
+    assert first_name(pg) == "Castelo de Beja"
