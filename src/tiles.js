@@ -61,17 +61,23 @@ export function tilesAround(o, r) {
 }
 
 const tileCache = new Map(); // "x/y" -> Promise<elements>
+const tileDone = new Map(); // "x/y" -> elements, once decoded
+/** Every element of every tile decoded so far. */
+export const loadedTileElements = () => [...tileDone.values()].flat();
 
 /** Elements for the tiles covering a box of r metres around o (tiles are cached). */
 export async function fetchTileElements(o, r = 110) {
   await load();
   const parts = await Promise.all(tilesAround(o, r).map((k) => {
-    if (!tileCache.has(k)) tileCache.set(k, decodeTile(k).catch((e) => { tileCache.delete(k); throw e; }));
+    if (!tileCache.has(k)) tileCache.set(k, decodeTile(k).then((els) => { tileDone.set(k, els); onTile?.(); return els; }).catch((e) => { tileCache.delete(k); throw e; }));
     return tileCache.get(k);
   }));
   return parts.flat();
 }
 
+let onTile = null;
+/** Called whenever a new tile has been decoded. */
+export const onTileLoaded = (fn) => { onTile = fn; };
 /** Start loading the tiles around o in the background. */
 export function prefetchTiles(o, r = 600) { fetchTileElements(o, r).catch(() => {}); }
 

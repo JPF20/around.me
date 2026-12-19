@@ -62,3 +62,21 @@ test('a manoeuvre right here says "now", otherwise "in N m"', () => {
   assert.equal(stepLine({ step: s, inM: 42 }, 'en', 'X'), 'Turn right · in 40 m');
   assert.equal(stepLine({ step: { type: 'arrive' }, inM: 42 }, 'en', 'X'), 'Arrive at X');
 });
+
+import { routeUrl, SPEED, reachKm, transitLink } from '../src/route.js';
+test('walking and cycling use their own routing profiles', () => {
+  const a = { lat: 38.01, lon: -7.87 }, b = { lat: 38.02, lon: -7.86 };
+  assert.ok(routeUrl(a, b, 'walk').includes('/routed-foot/route/v1/foot/-7.87,38.01;-7.86,38.02'));
+  assert.ok(routeUrl(a, b, 'bike').includes('/routed-bike/route/v1/bike/'));
+  assert.ok(SPEED.bike > SPEED.walk * 2);
+});
+test('reach: walking stays close, cycling covers the city', () => {
+  assert.equal(reachKm('walk', false), 2);
+  assert.equal(reachKm('walk', true), 1.5);
+  assert.equal(reachKm('bike', false), 8);
+  assert.equal(reachKm('bike', true), 6);
+});
+test('public transport hands over to Google Maps with travelmode=transit', () => {
+  const u = transitLink({ lat: 38.01, lon: -7.87 }, { lat: 38.02, lon: -7.86 });
+  assert.equal(u, 'https://www.google.com/maps/dir/?api=1&origin=38.01%2C-7.87&destination=38.02%2C-7.86&travelmode=transit');
+});

@@ -22,6 +22,10 @@
     <button id="mode-look" aria-pressed="true">LOOKING AROUND</button>
     <button id="mode-food" aria-pressed="false">I'M HUNGRY</button>
   </div>
+  <div class="travel">
+    <button id="travel-walk" aria-pressed="true">ON FOOT</button>
+    <button id="travel-bike" aria-pressed="false">BIKE / TRANSPORT</button>
+  </div>
   <nav class="tabs" role="tablist">
     <button id="tab-plan" role="tab" aria-selected="true">PLAN</button>
     <button id="tab-list" role="tab" aria-selected="false">LIST</button>
@@ -32,6 +36,7 @@
     <div class="rb-top"><span id="rb-target"></span><button id="route-end" class="link">✕ end</button></div>
     <div id="rb-next" class="rb-next"></div>
     <div id="rb-meta" class="rb-meta"></div>
+    <a id="rb-transit" class="rb-transit" target="_blank" rel="noopener" hidden>public transport in Google Maps ↗</a>
   </div>
   <figure class="fig">
     <svg id="plan" viewBox="-75 -75 150 150" role="img" aria-label="Plan of the street around you"></svg>

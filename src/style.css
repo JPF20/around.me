@@ -103,3 +103,8 @@ figcaption{font-size:12px;margin-top:8px}
 #all section.food.local h3{background:#f6e6da;padding:6px 4px}
 .card.food .tag .t{color:var(--food)}
 .links{font-size:13px;margin:16px 0 0}
+.travel{display:flex;gap:0;margin-top:8px}
+.travel button{flex:1;font:400 11px "IBM Plex Mono",monospace;letter-spacing:.06em;min-height:36px;border:0;border-bottom:1.5px solid var(--line);background:transparent;color:var(--mute);cursor:pointer}
+.travel button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--ink);font-weight:500}
+.travel button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.rb-transit{display:inline-block;font-size:12px;margin-top:6px}

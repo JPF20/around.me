@@ -35,11 +35,11 @@ export function placesFromWikidata(rows) {
 }
 
 const cache = new Map();
-export async function fetchWikidataPlaces(o, km = 1.5) {
-  const key = `${o.lat.toFixed(2)},${o.lon.toFixed(2)}`;
+export async function fetchWikidataPlaces(o, km = 1.5, prec = 2) {
+  const key = `${o.lat.toFixed(prec)},${o.lon.toFixed(prec)},${km}`;
   if (cache.has(key)) return cache.get(key);
   try { const saved = JSON.parse(localStorage.getItem('wd:' + key) || 'null'); if (saved && Date.now() - saved.t < 7 * 864e5) { cache.set(key, saved.p); return saved.p; } } catch {}
-  const centre = { lat: +o.lat.toFixed(2), lon: +o.lon.toFixed(2) };
+  const centre = { lat: +o.lat.toFixed(prec), lon: +o.lon.toFixed(prec) };
   const res = await fetch(`${ENDPOINT}?format=json&query=${encodeURIComponent(query(centre, km))}`,
     { headers: { Accept: 'application/sparql-results+json' }, signal: AbortSignal.timeout(40000) });
   if (!res.ok) throw new Error(String(res.status));

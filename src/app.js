@@ -1,9 +1,9 @@
 // UI: a drawn plan you can drag around + numbered list + label card.
 import { pickInFront, distanceM } from './geo.js';
 import { buildPlan, toLatLon, toXY, withinBox, readableAngle, screenToMap } from './plan.js';
-import { highlights, nextStep, stepLine, distanceToRoute, fetchRoute } from './route.js';
+import { highlights, nextStep, stepLine, distanceToRoute, fetchRoute, SPEED, reachKm, transitLink } from './route.js';
 import { fetchOSM } from './osm.js';
-import { prefetchTiles } from './tiles.js';
+import { prefetchTiles, loadedTileElements, onTileLoaded } from './tiles.js';
 import { fetchWikidataPlaces } from './wikidata.js';
 import { cardModel, renderCard } from './card.js';
 import { foodPlaces, FOOD_KINDS } from './food.js';
@@ -22,13 +22,19 @@ const state = {
   view: null, mode: 'follow', // 'follow' keeps the view on you; 'free' after a drag or a pinned link
   osm: [], plan: null, note: '', busy: '', route: null, wdTries: {},
 };
-state.hungry = false;
-try { state.hungry = localStorage.getItem('mode') === 'food'; state.lang = localStorage.getItem('lang') || 'en'; state.rotate = localStorage.getItem('rotate') === '1'; } catch {}
+state.hungry = false; state.travel = 'walk';
+try { state.hungry = localStorage.getItem('mode') === 'food'; state.travel = localStorage.getItem('travel') === 'bike' ? 'bike' : 'walk'; state.lang = localStorage.getItem('lang') || 'en'; state.rotate = localStorage.getItem('rotate') === '1'; } catch {}
 const rotDeg = () => (state.rotate && state.heading != null ? state.heading : 0);
 
 const R = 70;
 let foodMemo = { src: null, list: [] };
-const food = () => { if (foodMemo.src !== state.osm) foodMemo = { src: state.osm, list: foodPlaces(state.osm) }; return foodMemo.list; };
+let tileStamp = 0;
+onTileLoaded(() => { tileStamp++; if (state.hungry && !$('view-list').hidden) renderAll(); });
+const food = () => {
+  const key = `${tileStamp}|${state.osm.length}`;
+  if (foodMemo.src !== key) foodMemo = { src: key, list: foodPlaces([...state.osm, ...loadedTileElements()]) };
+  return foodMemo.list;
+};
 const heritage = () => [...state.lisbon, ...state.wd.values()];
 const places = () => (state.hungry ? food() : heritage());
 const anyPlace = (id) => [...heritage(), ...food()].find((p) => p.id === id);
@@ -109,30 +115,33 @@ function renderList() {
 }
 
 const fmtDist = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} M` : `${(m / 1000).toFixed(1)} KM`);
+// straight-line distance plus a typical detour, at the current way of moving
+const fmtWay = (m) => `${fmtDist(m)} · ${Math.max(1, Math.round((m * 1.3) / SPEED[state.travel] / 60))} MIN`;
 
 function renderAll() {
   const from = state.pos || state.view;
   if (!from) return;
-  const all = places().map((p) => ({ p, d: distanceM(from, p) })).filter((x) => x.d <= (state.hungry ? 2500 : 5000)).sort((a, b) => a.d - b.d);
-  $('all-note').textContent = t(state.hungry ? 'localHint' : 'allNote', state.lang);
+  const reach = reachKm(state.travel, state.hungry);
+  const all = places().map((p) => ({ p, d: distanceM(from, p) })).filter((x) => x.d <= reach * 1000).sort((a, b) => a.d - b.d);
+  $('all-note').textContent = `${t('withinKm', state.lang).replace('{km}', String(reach).replace('.', state.lang === 'pt' ? ',' : '.'))} ${state.hungry ? t('localHint', state.lang) : ''}`.trim();
   if (state.hungry) {
     const groupOf = (p) => (p.local ? 'local' : p.kind);
     $('all').innerHTML = FOOD_KINDS.map((k) => {
       const rows = all.filter((x) => groupOf(x.p) === k);
       if (!rows.length) return '';
       return `<section class="food ${k}"><h3>${esc(t('kind.' + k, state.lang))} <span>${rows.length}</span></h3><ol class="list">${rows.map(({ p, d }) =>
-        `<li tabindex="0" class="food" data-id="${esc(p.id)}"><span class="nm">${esc(p.name.pt)}</span><span class="yr">${fmtDist(d)}</span></li>`).join('')}</ol></section>`;
+        `<li tabindex="0" class="food" data-id="${esc(p.id)}"><span class="nm">${esc(p.name.pt)}</span><span class="yr">${fmtWay(d)}</span></li>`).join('')}</ol></section>`;
     }).join('') || `<p class="status">${esc(t('noFood', state.lang))}</p>`;
     return;
   }
-  const hi = highlights(places(), from, { maxM: 5000 });
-  const row = (p, d) => `<li tabindex="0" class="${esc(p.type)}" data-id="${esc(p.id)}"><span class="nm">${esc(cardModel(p, state.lang).title)}</span><span class="yr">${p.year ? esc(p.year) + ' · ' : ''}${fmtDist(d)}</span></li>`;
+  const hi = highlights(places(), from, { maxM: reach * 1000 });
+  const row = (p, d) => `<li tabindex="0" class="${esc(p.type)}" data-id="${esc(p.id)}"><span class="nm">${esc(cardModel(p, state.lang).title)}</span><span class="yr">${p.year ? esc(p.year) + ' · ' : ''}${fmtWay(d)}</span></li>`;
   const hiHtml = hi.length ? `<section class="highlights"><h3>${esc(t('highlights', state.lang))} <span>★</span></h3><ol class="list">${hi.map((p) => row(p, distanceM(from, p))).join('')}</ol></section>` : '';
   $('all').innerHTML = hiHtml + ['garden', 'tree', 'building'].map((type) => {
     const rows = all.filter((x) => x.p.type === type);
     if (!rows.length) return '';
     return `<section class="${type}"><h3>${esc(t('group.' + type, state.lang))} <span>${rows.length}</span></h3><ol class="list">${rows.map(({ p, d }) =>
-      `<li tabindex="0" class="${type}" data-id="${esc(p.id)}"><span class="nm">${esc(cardModel(p, state.lang).title)}</span><span class="yr">${p.year ? esc(p.year) + ' · ' : ''}${fmtDist(d)}</span></li>`).join('')}</ol></section>`;
+      row(p, d)).join('')}</ol></section>`;
   }).join('');
 }
 
@@ -165,6 +174,10 @@ function renderRouteBar() {
   const r = state.route, bar = $('routebar');
   bar.hidden = !r;
   if (!r) return;
+  const tl = $('rb-transit');
+  tl.hidden = r.travel !== 'bike';
+  tl.textContent = t('transit', state.lang);
+  tl.href = transitLink(state.pos || r.from, r.target);
   const title = cardModel(r.place, state.lang).title;
   $('rb-target').textContent = '→ ' + title;
   $('route-end').textContent = t('end', state.lang);
@@ -174,18 +187,18 @@ function renderRouteBar() {
   const left = routeRemaining();
   const n = nextStep(r, here);
   $('rb-next').textContent = stepLine(n, state.lang, title);
-  $('rb-meta').textContent = `${fmtDist(left)} · ${Math.max(1, Math.round(left / 1.25 / 60))} ${t('min', state.lang)}`;
+  $('rb-meta').textContent = `${fmtDist(left)} · ${Math.max(1, Math.round(left / SPEED[r.travel] / 60))} ${t('min', state.lang)}`;
 }
 
 async function startRoute(place) {
   const from = state.pos || state.view;
   if (!from) return;
-  state.route = { place, target: { lat: place.lat, lon: place.lon }, from, coords: [], steps: [], distance: 0, busy: true };
+  state.route = { place, target: { lat: place.lat, lon: place.lon }, from, coords: [], steps: [], distance: 0, busy: true, travel: state.travel };
   $('sheet').hidden = true;
   showTab('plan');
   if (state.pos) setView(state.pos, 'follow'); else render();
   try {
-    const r = await fetchRoute(from, state.route.target);
+    const r = await fetchRoute(from, state.route.target, state.route.travel);
     if (state.route?.place.id !== place.id) return;
     Object.assign(state.route, r, { busy: false, at: Date.now() });
   } catch {
@@ -199,9 +212,9 @@ let rerouting = false;
 async function maybeReroute() {
   const r = state.route;
   if (!r || r.busy || rerouting || !state.pos || Date.now() - r.at < 20000) return;
-  if (distanceToRoute(r, state.pos) < 40) return;
+  if (distanceToRoute(r, state.pos) < (r.travel === 'bike' ? 60 : 40)) return;
   rerouting = true;
-  try { Object.assign(r, await fetchRoute(state.pos, r.target), { at: Date.now(), from: state.pos }); } catch { r.at = Date.now(); }
+  try { Object.assign(r, await fetchRoute(state.pos, r.target, r.travel), { at: Date.now(), from: state.pos }); } catch { r.at = Date.now(); }
   rerouting = false;
   render();
 }
@@ -212,6 +225,10 @@ function render() {
   $('mode-food').textContent = t('mode.food', state.lang);
   $('mode-look').setAttribute('aria-pressed', String(!state.hungry));
   $('mode-food').setAttribute('aria-pressed', String(state.hungry));
+  $('travel-walk').textContent = t('travel.walk', state.lang);
+  $('travel-bike').textContent = t('travel.bike', state.lang);
+  $('travel-walk').setAttribute('aria-pressed', String(state.travel === 'walk'));
+  $('travel-bike').setAttribute('aria-pressed', String(state.travel === 'bike'));
   $('caption').textContent = t('fig', state.lang);
   $('refresh').textContent = t('refresh', state.lang);
   $('back').textContent = t('back', state.lang);
@@ -246,12 +263,13 @@ function rebuild() {
 
 async function loadWikidata(o) {
   if (inZone(o)) return;
-  const cell = `${o.lat.toFixed(2)},${o.lon.toFixed(2)}`;
+  const km = state.travel === 'bike' ? 8 : 1.5, prec = state.travel === 'bike' ? 1 : 2;
+  const cell = `${o.lat.toFixed(prec)},${o.lon.toFixed(prec)},${km}`;
   if (state.wdCells.has(cell)) return;
   state.wdCells.add(cell);
   state.busy = t('lookingUp', state.lang); render();
   try {
-    for (const p of await fetchWikidataPlaces(o)) state.wd.set(p.id, p);
+    for (const p of await fetchWikidataPlaces(o, km, prec)) state.wd.set(p.id, p);
     if (state.note === t('noHeritage', state.lang)) state.note = '';
   } catch {
     state.wdCells.delete(cell);
@@ -274,7 +292,7 @@ async function loadArea() {
     if (ticket !== loading) return;
     state.osm = els;
     if (state.note === t('noPlan', state.lang)) state.note = '';
-    prefetchTiles(o, 700);
+    prefetchTiles(o, state.travel === 'bike' ? 3000 : 1500);
   } catch {
     if (ticket !== loading) return;
     state.note = t('noPlan', state.lang);
@@ -362,6 +380,15 @@ svg.addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.
 $('orient').onclick = () => toggleRotate();
 const setMode = (hungry) => { state.hungry = hungry; try { localStorage.setItem('mode', hungry ? 'food' : 'look'); } catch {} rebuild(); if (!$('view-list').hidden) renderAll(); };
 $('mode-look').onclick = () => setMode(false);
+const setTravel = (tr) => {
+  state.travel = tr;
+  try { localStorage.setItem('travel', tr); } catch {}
+  if (state.view) { loadWikidata(state.view); prefetchTiles(state.view, tr === 'bike' ? 3000 : 1500); }
+  render();
+  if (!$('view-list').hidden) renderAll();
+};
+$('travel-walk').onclick = () => setTravel('walk');
+$('travel-bike').onclick = () => setTravel('bike');
 $('mode-food').onclick = () => setMode(true);
 $('home').onclick = () => { if (state.pos) setView(state.pos, 'follow'); };
 $('list').addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); });

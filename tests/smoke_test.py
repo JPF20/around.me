@@ -50,6 +50,7 @@ def wd(q, label, lon, lat, **extra):
 WIKIDATA = {"results": {"bindings": [
     wd("Q1", "Castelo de Beja", -7.8634, 38.0153, inception="1310-01-01T00:00:00Z", heritageLabel="Monumento Nacional"),
     wd("Q3", "Jardim Público de Beja", -7.8700, 38.0100, kind="garden"),
+    wd("Q6", "Ermida de Santo André", -7.8200, 38.0000, heritageLabel="Monumento Nacional"),
 ]}}
 
 OSRM = {"code": "Ok", "routes": [{"distance": 420, "duration": 300,
@@ -59,6 +60,7 @@ OSRM = {"code": "Ok", "routes": [{"distance": 420, "duration": 300,
         {"maneuver": {"type": "turn", "modifier": "left", "location": [-7.8632, 38.0152]}, "name": "Rua do Castelo"},
         {"maneuver": {"type": "arrive", "location": [-7.8634, 38.0153]}, "name": ""}]}]}]}
 
+ROUTED = []
 def page(browser, geo=None, overpass="ok", cml="down"):
     ctx = browser.new_context(viewport={"width": 390, "height": 844},
                               geolocation=geo, permissions=["geolocation"] if geo else [])
@@ -76,7 +78,10 @@ def page(browser, geo=None, overpass="ok", cml="down"):
     pg.route("**/fonts.googleapis.com/**", lambda r: r.abort())
     pg.route("**/cdn.jsdelivr.net/**", lambda r: r.abort())
     pg.route("**/tiles.openfreemap.org/**", lambda r: r.abort())
-    pg.route("**/routing.openstreetmap.de/**", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(OSRM)))
+    def osrm(r):
+        ROUTED.append(r.request.url)
+        r.fulfill(status=200, content_type="application/json", body=json.dumps(OSRM))
+    pg.route("**/routing.openstreetmap.de/**", osrm)
     pg.route("**/query.wikidata.org/**", lambda r: r.fulfill(status=200, content_type="application/sparql-results+json", body=json.dumps(WIKIDATA)))
     return pg
 
@@ -308,3 +313,22 @@ def test_mode_is_remembered(browser, url):
     pg = page(browser, BASILICA); pg.goto(url); pg.wait_for_selector("#plan path.bld")
     pg.click("#mode-food"); pg.reload(); pg.wait_for_selector("#list li.food")
     pg.click("#mode-look"); pg.wait_for_selector("#list li.building")
+
+
+def test_bike_mode_reaches_the_whole_town(browser, url):
+    pg = page(browser, BEJA, overpass="down"); pg.goto(url); pg.wait_for_selector("#list li")
+    pg.click("#tab-list"); pg.wait_for_selector("#all li")
+    assert "Ermida de Santo André" not in pg.inner_text("#all")     # ~4.5 km: too far on foot
+    pg.click("#travel-bike")
+    assert pg.get_attribute("#travel-bike", "aria-pressed") == "true"
+    pg.wait_for_selector("#all li:has-text('Ermida de Santo André')")
+    assert "MIN" in pg.inner_text("#all li:has-text('Ermida de Santo André')")
+
+def test_bike_route_uses_bike_profile_and_offers_transit(browser, url):
+    ROUTED.clear()
+    pg = page(browser, BEJA, overpass="down"); pg.goto(url); pg.wait_for_selector("#list li")
+    pg.click("#travel-bike")
+    pg.click("#list li:first-child"); pg.wait_for_selector("#sheet .card"); pg.click("#go")
+    pg.wait_for_selector("#routebar", state="visible"); pg.wait_for_selector("#plan path.route")
+    assert any("/routed-bike/" in u for u in ROUTED)
+    assert pg.locator("#routebar a[href*='travelmode=transit']").count() == 1

@@ -1,7 +1,15 @@
 // Highlights ranking and walking directions (OSRM foot routing).
 import { distanceM } from './geo.js';
 
-const ENDPOINT = 'https://routing.openstreetmap.de/routed-foot/route/v1/foot/';
+const PROFILE = { walk: 'routed-foot/route/v1/foot', bike: 'routed-bike/route/v1/bike' };
+/** Metres per second: ~4.5 km/h on foot, ~15 km/h by bike. */
+export const SPEED = { walk: 1.25, bike: 4.2 };
+/** How far lists reach (km) for each way of moving; food stays a bit closer. */
+export const reachKm = (travel, hungry) => (travel === 'bike' ? (hungry ? 6 : 8) : hungry ? 1.5 : 2);
+export const routeUrl = (a, b, travel = 'walk') =>
+  `https://routing.openstreetmap.de/${PROFILE[travel] ?? PROFILE.walk}/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson&steps=true`;
+export const transitLink = (a, b) =>
+  `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(`${a.lat},${a.lon}`)}&destination=${encodeURIComponent(`${b.lat},${b.lon}`)}&travelmode=transit`;
 
 /** Score a place by its standing: national monuments first. */
 function score(p) {
@@ -89,15 +97,14 @@ export function stepText(s, lang, target) {
 }
 
 /** Fetch a walking route from a to b. */
-export async function fetchRoute(a, b) {
-  const url = `${ENDPOINT}${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson&steps=true`;
-  const j = await fetch(url, { signal: AbortSignal.timeout(15000) }).then((r) => r.json());
+export async function fetchRoute(a, b, travel = 'walk') {
+  const j = await fetch(routeUrl(a, b, travel), { signal: AbortSignal.timeout(15000) }).then((r) => r.json());
   if (j.code !== 'Ok' || !j.routes?.length) throw new Error(j.code || 'no route');
   const r = j.routes[0];
   return {
     coords: r.geometry.coordinates,
     distance: r.distance,
-    duration: r.distance / 1.25, // ~4.5 km/h
+    duration: r.distance / (SPEED[travel] ?? SPEED.walk),
     steps: r.legs.flatMap((l) => l.steps).map((s) => ({ type: s.maneuver.type, modifier: s.maneuver.modifier ?? '', name: s.name ?? '', loc: s.maneuver.location })),
   };
 }
