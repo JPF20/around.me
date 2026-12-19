@@ -101,7 +101,7 @@ function draw() {
       bits.push(`<g class="edge" transform="translate(${ax.toFixed(1)} ${ay.toFixed(1)}) rotate(${ang.toFixed(1)})"><path d="M-3 -2.4L2 0L-3 2.4Z"/></g>`);
     }
   }
-  bits.push(`<g id="north" class="meta compass"${rot ? ` transform="rotate(${(-rot).toFixed(0)} 67 -67)"` : ''}><circle cx="67" cy="-67" r="6.5"/><text x="67" y="-69.2" text-anchor="middle">N</text><path class="scale" d="M67 -67.5v5M65.6 -65.6l1.4-2.1l1.4 2.1"/></g>`);
+  bits.push(`<g id="north" class="meta compass"${rot ? ` transform="rotate(${(-rot).toFixed(0)} 68.2 -68.2)"` : ''}><circle cx="68.2" cy="-68.2" r="6.3"/><text x="68.2" y="-70.3" text-anchor="middle">N</text><path class="scale" d="M68.2 -68.7v5M66.8 -66.8l1.4-2.1l1.4 2.1"/></g>`);
   bits.push(`<g><path class="scale" d="M-68 68h10M-68 66.8v2.4M-58 66.8v2.4"/><text class="meta" x="-68" y="64.5">10 M</text></g>`);
   svg.innerHTML = bits.join('');
 }

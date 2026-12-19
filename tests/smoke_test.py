@@ -282,7 +282,7 @@ def test_rotate_toggle_turns_the_plan_with_the_phone(browser, url):
     pg.click("#north")
     pg.wait_for_timeout(300)
     assert pg.get_attribute("#rot", "transform") == "rotate(-90)"
-    assert pg.get_attribute("#north", "transform") == "rotate(-90 67 -67)"
+    assert pg.get_attribute("#north", "transform") == "rotate(-90 68.2 -68.2)"
     pg.click("#north")
     pg.wait_for_timeout(300)
     assert "rotate" not in (pg.get_attribute("#rot", "transform") or "")
