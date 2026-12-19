@@ -6,8 +6,8 @@ const S = {
     'f.area': 'Area', 'f.address': 'Address', 'f.official': 'Official name', 'f.award': 'Award', 'f.recorded': 'Trees', 'f.common': 'Common name', 'f.trunk': 'Trunk', 'f.garden': 'In', 'f.kind': 'Type', 'f.species': 'Species', 'f.crown': 'Crown',
     'source': 'source', 'unverified': 'unverified',
     'nothing': 'Nothing mapped here yet.', 'pilot': 'Pilot area: Estrela · Lapa · Príncipe Real',
-    'noLocation': 'Location is off. Tap the map to explore.', 'compass': 'Enable compass',
-    'filter.all': 'All', 'filter.building': 'Buildings', 'filter.garden': 'Gardens', 'filter.tree': 'Trees',
+    'noLocation': 'Location is off. Tap the map to explore.', 'compass': 'enable compass',
+    'around': 'AROUND YOU', 'fig': "fig. 1 — tap the one you're looking at.", 'refresh': 'refresh', 'back': '← back', 'front': 'in front', 'fallback': 'Location is off — showing Estrela. Tap the plan to move.', 'loading': 'Drawing the street…', 'noPlan': 'Street plan unavailable right now; places still listed.', 'tapped': 'Showing the spot you tapped.', 'filter.all': 'All', 'filter.building': 'Buildings', 'filter.garden': 'Gardens', 'filter.tree': 'Trees',
   },
   pt: {
     'type.building': 'EDIFÍCIO', 'type.garden': 'JARDIM', 'type.tree': 'ÁRVORE NOTÁVEL',
@@ -15,8 +15,8 @@ const S = {
     'f.area': 'Área', 'f.address': 'Morada', 'f.official': 'Nome oficial', 'f.award': 'Prémio', 'f.recorded': 'Árvores', 'f.common': 'Nome comum', 'f.trunk': 'Tronco', 'f.garden': 'Em', 'f.kind': 'Tipo', 'f.species': 'Espécie', 'f.crown': 'Copa',
     'source': 'fonte', 'unverified': 'por verificar',
     'nothing': 'Ainda nada mapeado aqui.', 'pilot': 'Zona piloto: Estrela · Lapa · Príncipe Real',
-    'noLocation': 'Localização desligada. Toca no mapa para explorar.', 'compass': 'Ativar bússola',
-    'filter.all': 'Tudo', 'filter.building': 'Edifícios', 'filter.garden': 'Jardins', 'filter.tree': 'Árvores',
+    'noLocation': 'Localização desligada. Toca no mapa para explorar.', 'compass': 'ativar bússola',
+    'around': 'À TUA VOLTA', 'fig': 'fig. 1 — toca no que estás a ver.', 'refresh': 'atualizar', 'back': '← voltar', 'front': 'à frente', 'fallback': 'Localização desligada — a mostrar a Estrela. Toca na planta para mudar.', 'loading': 'A desenhar a rua…', 'noPlan': 'Planta da rua indisponível de momento; os lugares continuam listados.', 'tapped': 'A mostrar o ponto onde tocaste.', 'filter.all': 'Tudo', 'filter.building': 'Edifícios', 'filter.garden': 'Jardins', 'filter.tree': 'Árvores',
   },
 };
 export const t = (key, lang = 'en') => S[lang]?.[key] ?? S.en[key] ?? key;

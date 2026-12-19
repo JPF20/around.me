@@ -3,37 +3,42 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#efede8">
+<meta name="theme-color" content="#f8eeee">
 <title>Lisboa field guide</title>
-<meta name="claude:search" content="A phone field guide to Lisbon's buildings, gardens and notable trees in Estrela, Lapa and Príncipe Real. Tap the map or follow your location to see a museum-label card for what is in front of you, with sources from the city's open data. Like a city pokedex or a walking guide.">
-<meta name="description" content="Point your phone down a street in Lisbon and see the label for the building, garden or notable tree in front of you.">
-<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<meta name="claude:search" content="A phone field guide to Lisbon's buildings, gardens and notable trees in Estrela, Lapa and Príncipe Real. A hand-drawn style plan of the street around you with numbered buildings, gardens and trees, and a list to tap for a label card with sources from the city's open data. Like a technical drawing, a field notebook or a city pokedex.">
+<meta name="description" content="A plan of the street around you in Lisbon: buildings, gardens and notable trees.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="src/style.css">
 </head>
 <body>
-<div id="map" aria-label="Map"></div>
+<main class="sheet">
+  <header class="head">
+    <span id="title">AROUND YOU</span>
+    <span id="acc"></span>
+  </header>
 
-<div class="top">
-  <span id="status" class="chip">Lisboa field guide</span>
-  <div class="tools">
-    <select id="filter" class="chip" aria-label="Filter">
-      <option value="all">All</option><option value="building">Buildings</option>
-      <option value="garden">Gardens</option><option value="tree">Trees</option>
-    </select>
-    <button id="lang" class="chip" aria-label="Language">EN / PT</button>
-  </div>
-</div>
+  <figure class="fig">
+    <svg id="plan" viewBox="-75 -75 150 150" role="img" aria-label="Plan of the street around you"></svg>
+    <figcaption id="caption">fig. 1 — tap the one you're looking at.</figcaption>
+  </figure>
 
-<div class="actions">
-  <button id="compass" class="chip" hidden>Enable compass</button>
-  <button id="locate" class="chip round" aria-label="Follow my location" hidden>◎</button>
-</div>
+  <p id="status" class="status" aria-live="polite"></p>
+  <ol id="list" class="list"></ol>
 
-<section id="sheet" aria-live="polite"><div class="grab"></div><div id="sheet-body"></div></section>
+  <footer class="foot">
+    <button id="refresh" class="link">refresh</button>
+    <button id="compass" class="link" hidden>enable compass</button>
+    <button id="lang" class="link">EN · pt</button>
+  </footer>
+  <p class="credit">Data: <a href="https://dados.cm-lisboa.pt" target="_blank" rel="noopener">CML open data</a> · plan © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>
+</main>
 
-<script src="vendor/leaflet/leaflet.js"></script>
+<section id="sheet" class="card-sheet" hidden aria-modal="true" role="dialog">
+  <button id="back" class="link">← back</button>
+  <div id="sheet-body"></div>
+</section>
+
 <script type="module" src="src/app.js"></script>
 </body>
 </html>

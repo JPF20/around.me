@@ -1,10 +1,21 @@
-# Playwright smoke tests at phone size. Run: python3 -m pytest tests/smoke_test.py -q
-import http.server, threading, functools, os, pytest
+# Playwright smoke tests at phone size. Overpass is mocked. Run: python3 -m pytest tests/smoke_test.py -q
+import http.server, threading, functools, os, json, pytest
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GARDEN = {"latitude": 38.7117, "longitude": -9.1607}
+ESTRELA = {"latitude": 38.7148, "longitude": -9.1592}       # inside Jardim da Estrela
+BASILICA = {"latitude": 38.71300, "longitude": -9.16070}     # pavement by the Basílica
 OUTSIDE = {"latitude": 38.75, "longitude": -9.10}
+
+def sq(lat, lon, d=0.00012):
+    return [{"lat": lat - d, "lon": lon - d}, {"lat": lat - d, "lon": lon + d}, {"lat": lat + d, "lon": lon + d},
+            {"lat": lat + d, "lon": lon - d}, {"lat": lat - d, "lon": lon - d}]
+FIXTURE = {"elements": [
+    {"type": "way", "id": 1, "tags": {"building": "church"}, "geometry": sq(38.71317, -9.16060)},
+    {"type": "way", "id": 2, "tags": {"building": "yes"}, "geometry": sq(38.71270, -9.16110, 0.00006)},
+    {"type": "way", "id": 3, "tags": {"highway": "secondary", "name": "Calçada da Estrela"},
+     "geometry": [{"lat": 38.7128, "lon": -9.1615}, {"lat": 38.7140, "lon": -9.1590}]},
+]}
 
 @pytest.fixture(scope="module")
 def url():
@@ -12,7 +23,7 @@ def url():
     h.log_message = lambda *a: None
     s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), h)
     threading.Thread(target=s.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{s.server_port}/index.html?data=data/sample.json"
+    yield f"http://127.0.0.1:{s.server_port}/index.html"
     s.shutdown()
 
 @pytest.fixture(scope="module")
@@ -22,75 +33,78 @@ def browser():
         yield b
         b.close()
 
-def page(browser, geo=None):
+def page(browser, geo=None, overpass="ok"):
     ctx = browser.new_context(viewport={"width": 390, "height": 844},
                               geolocation=geo, permissions=["geolocation"] if geo else [])
     pg = ctx.new_page()
     pg.set_default_timeout(8000)
+    if overpass == "ok":
+        pg.route("**/overpass-api.de/**", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(FIXTURE)))
+    else:
+        pg.route("**/overpass-api.de/**", lambda r: r.fulfill(status=504, body="busy"))
+    pg.route("**/fonts.googleapis.com/**", lambda r: r.abort())
     return pg
 
-def test_inside_garden_shows_garden(browser, url):
-    pg = page(browser, GARDEN); pg.goto(url)
-    pg.wait_for_selector("#sheet .card h2")
-    assert pg.inner_text("#sheet h2") == "Jardim da Estrela"
+def first_name(pg):
+    pg.wait_for_selector("#list li")
+    return pg.inner_text("#list li:first-child .nm")
 
-def test_location_denied_explains_and_tap_opens_card(browser, url):
+def test_inside_garden_lists_garden_first(browser, url):
+    pg = page(browser, ESTRELA); pg.goto(url)
+    assert first_name(pg) == "Jardim da Estrela"
+
+def test_heritage_footprint_is_drawn_dark(browser, url):
+    pg = page(browser, BASILICA); pg.goto(url)
+    pg.wait_for_selector("#plan path.bld.on")
+    assert pg.locator("#plan path.bld").count() >= 2
+
+def test_street_name_is_drawn(browser, url):
+    pg = page(browser, BASILICA); pg.goto(url)
+    pg.wait_for_selector("#plan text.sname")
+    assert "Calçada da Estrela".upper() in pg.text_content("#plan text.sname").upper()
+
+def test_tap_list_opens_card_and_back_closes(browser, url):
+    pg = page(browser, BASILICA); pg.goto(url)
+    pg.wait_for_selector("#list li"); pg.click("#list li:first-child")
+    pg.wait_for_selector("#sheet .card h2")
+    pg.click("#back")
+    pg.wait_for_selector("#sheet", state="hidden")
+
+def test_location_denied_falls_back_to_estrela(browser, url):
     pg = page(browser); pg.goto(url)
     pg.wait_for_selector("#status:has-text('Location is off')")
-    pg.evaluate("window.app.tapAt(38.71335,-9.16033)")
-    pg.wait_for_selector("#sheet .card h2")
-    assert pg.inner_text("#sheet h2") == "Basílica da Estrela"
+    assert pg.locator("#list li").count() > 0
 
 def test_outside_zone_shows_nothing_mapped(browser, url):
     pg = page(browser, OUTSIDE); pg.goto(url)
-    pg.wait_for_selector("#sheet:has-text('Nothing mapped here yet')")
-    assert "Pilot area" in pg.inner_text("#sheet")
+    pg.wait_for_selector("#status:has-text('Nothing mapped here yet')")
+    assert pg.locator("#list li").count() == 0
 
-def test_lang_toggle_changes_tag(browser, url):
-    pg = page(browser, GARDEN); pg.goto(url)
-    pg.wait_for_selector("#sheet .card .tag")
-    assert "GARDEN" in pg.inner_text("#sheet .tag")
+def test_overpass_down_still_lists_places(browser, url):
+    pg = page(browser, ESTRELA, overpass="down"); pg.goto(url)
+    assert first_name(pg) == "Jardim da Estrela"
+    pg.wait_for_selector("#status:has-text('Street plan unavailable')")
+
+def test_lang_toggle_changes_header(browser, url):
+    pg = page(browser, ESTRELA); pg.goto(url); pg.wait_for_selector("#list li")
     pg.click("#lang")
-    assert "JARDIM" in pg.inner_text("#sheet .tag")
+    assert pg.inner_text("#title") == "À TUA VOLTA"
 
-def test_filter_trees_hides_garden(browser, url):
-    pg = page(browser, GARDEN); pg.goto(url)
-    pg.wait_for_selector("#sheet .card")
-    pg.select_option("#filter", "tree")
-    pg.wait_for_selector("#sheet:has-text('Nothing mapped here yet')")
-
-def test_no_console_errors(browser, url):
-    pg = page(browser, GARDEN); errs = []
-    pg.on("pageerror", lambda e: errs.append(str(e)))
-    pg.goto(url); pg.wait_for_selector("#sheet .card")
-    assert errs == []
-
-def test_hidden_buttons_stay_hidden_in_gps_mode(browser, url):
-    pg = page(browser, GARDEN); pg.goto(url)
-    pg.wait_for_selector("#sheet .card")
-    assert not pg.is_visible("#locate")
-    # a working compass sends a heading: the button must not appear
+def test_compass_button_hidden_when_heading_arrives(browser, url):
+    pg = page(browser, ESTRELA); pg.goto(url); pg.wait_for_selector("#list li")
     pg.evaluate("""() => { const e = new Event('deviceorientation'); Object.defineProperty(e, 'webkitCompassHeading', {value: 90}); dispatchEvent(e); }""")
     pg.wait_for_timeout(2000)
     assert not pg.is_visible("#compass")
 
-def test_ios_compass_button_shows_and_hides_after_tap(browser, url):
-    pg = page(browser, GARDEN)
+def test_ios_compass_button_shows_then_hides(browser, url):
+    pg = page(browser, ESTRELA)
     pg.add_init_script("window.DeviceOrientationEvent = class{}; DeviceOrientationEvent.requestPermission = async () => 'denied';")
-    pg.goto(url); pg.wait_for_selector("#sheet .card")
-    pg.wait_for_selector("#compass", state="visible")
-    pg.click("#compass")
-    pg.wait_for_selector("#compass", state="hidden")
-    assert pg.inner_text("#sheet h2") == "Jardim da Estrela"  # falls back to nearest/inside
+    pg.goto(url); pg.wait_for_selector("#compass", state="visible")
+    pg.click("#compass"); pg.wait_for_selector("#compass", state="hidden")
 
-def test_real_data_inside_estrela_garden(browser, url):
-    pg = page(browser, {"latitude": 38.7148, "longitude": -9.1592})
-    pg.goto(url.split("?")[0])
-    pg.wait_for_selector("#sheet .card h2")
-    assert pg.inner_text("#sheet h2") == "Jardim da Estrela"
-
-def test_status_chip_never_blank_or_undefined(browser, url):
-    pg = page(browser, {"latitude": 38.7148, "longitude": -9.1592})
-    pg.goto(url.split("?")[0]); pg.wait_for_selector("#sheet .card h2")
-    txt = pg.inner_text("#status").strip()
-    assert txt and "undefined" not in txt
+def test_no_console_errors_and_no_undefined(browser, url):
+    pg = page(browser, BASILICA); errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.goto(url); pg.wait_for_selector("#plan path.bld")
+    assert errs == []
+    assert "undefined" not in pg.inner_text("body")

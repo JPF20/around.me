@@ -1,147 +1,186 @@
-// UI layer: map, location, compass, card sheet. Logic lives in geo.js / card.js.
-import { pickInFront, bearingDeg } from './geo.js';
+// UI: a drawn plan of the street around you + numbered list + label card.
+import { pickInFront } from './geo.js';
+import { buildPlan, toLatLon } from './plan.js';
+import { fetchOSM } from './osm.js';
 import { cardModel, renderCard } from './card.js';
 import { t } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
-const state = {
-  places: [], lang: 'en', filter: 'all',
-  pos: null, heading: null, mode: 'gps', // 'gps' follows you; 'tap' shows a tapped point
-  tap: null, gps: 'waiting', current: null,
-};
+const ESTRELA = { lat: 38.7148, lon: -9.1592 };
+const BBOX = [38.706, 38.722, -9.166, -9.143];
+const inZone = (p) => p.lat >= BBOX[0] - 0.002 && p.lat <= BBOX[1] + 0.002 && p.lon >= BBOX[2] - 0.002 && p.lon <= BBOX[3] + 0.002;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+const state = { places: [], lang: 'en', pos: null, acc: null, heading: null, origin: null, mode: 'gps',
+  gps: 'waiting', osm: [], osmFor: null, plan: null, note: '' };
 try { state.lang = localStorage.getItem('lang') || 'en'; } catch {}
 
-// ---- map
-const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([38.7135, -9.155], 16);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png', {
-  maxZoom: 20, subdomains: 'abcd',
-  attribution: '© <a href="https://www.openstreetmap.org/copyright">OSM</a> · © <a href="https://carto.com/">CARTO</a>',
-}).addTo(map);
-const layer = L.layerGroup().addTo(map);
-const me = L.circleMarker([0, 0], { radius: 7, color: '#fff', weight: 3, fillColor: '#2a6bff', fillOpacity: 1 });
-const wedge = L.polygon([], { stroke: false, fillColor: '#2a6bff', fillOpacity: 0.14, interactive: false });
+// ---- drawing
+const R = 70;
+const pathD = (pts) => 'M' + pts.map(([x, y]) => `${x.toFixed(1)} ${(-y).toFixed(1)}`).join('L') + 'Z';
+const lineD = (pts) => 'M' + pts.map(([x, y]) => `${x.toFixed(1)} ${(-y).toFixed(1)}`).join('L');
 
-const styleFor = (p, on) => p.type === 'garden'
-  ? { color: '#2F6B3A', weight: on ? 2 : 1, fillColor: '#2F6B3A', fillOpacity: on ? 0.18 : 0.08 }
-  : { radius: p.type === 'tree' ? 5 : 6, color: '#111', weight: on ? 2.5 : 1, fillColor: on ? '#111' : (p.type === 'tree' ? '#fff' : '#c9c5bd'), fillOpacity: 1 };
-
-function drawPlaces() {
-  layer.clearLayers();
-  for (const p of visible()) {
-    const on = state.current?.id === p.id;
-    const shape = p.polygon
-      ? L.polygon(p.polygon.map(([lon, lat]) => [lat, lon]), styleFor(p, on))
-      : L.circleMarker([p.lat, p.lon], styleFor(p, on));
-    shape.on('click', (e) => { L.DomEvent.stopPropagation(e); show(p, 'tap', { lat: p.lat, lon: p.lon }); });
-    shape.addTo(layer);
+function draw() {
+  const p = state.plan;
+  const svg = $('plan');
+  if (!p) { svg.innerHTML = ''; return; }
+  const front = frontItem();
+  const acc = Math.max(6, Math.min(30, state.mode === 'gps' && state.acc ? state.acc : 8));
+  const bits = [];
+  bits.push(`<defs><pattern id="dots" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".35" fill="#3f6b4a" opacity=".55"/></pattern>
+<clipPath id="clip"><rect x="-75" y="-75" width="150" height="150"/></clipPath></defs><g clip-path="url(#clip)">`);
+  for (const g of p.gardens) bits.push(`<path class="gdn" data-id="${esc(g.placeId)}" d="${pathD(g.pts)}"/>`);
+  for (const b of p.buildings) bits.push(`<path class="bld${b.placeId ? ' on' : ''}"${b.placeId ? ` data-id="${esc(b.placeId)}"` : ''} d="${pathD(b.pts)}"/>`);
+  for (const s of p.streets) {
+    if (!s.label) continue;
+    const { x, y, angle } = s.label;
+    bits.push(`<text class="sname" transform="translate(${x.toFixed(1)} ${(-y).toFixed(1)}) rotate(${(-angle).toFixed(1)})" text-anchor="middle" dominant-baseline="central">${esc(s.name)}</text>`);
   }
+  for (const tr of p.trees) bits.push(`<g class="tree"><circle cx="${tr.x.toFixed(1)}" cy="${(-tr.y).toFixed(1)}" r="3.2"/><path d="M${(tr.x - 1.4).toFixed(1)} ${(-tr.y).toFixed(1)}h2.8M${tr.x.toFixed(1)} ${(-tr.y - 1.4).toFixed(1)}v2.8"/></g>`);
+  if (state.heading != null && state.mode === 'gps') {
+    const a = ((state.heading - 90) * Math.PI) / 180, w = (30 * Math.PI) / 180, L = 40;
+    const pt = (ang) => `${(Math.cos(ang) * L).toFixed(1)} ${(Math.sin(ang) * L).toFixed(1)}`;
+    bits.push(`<path class="facing" d="M0 0L${pt(a - w)}A${L} ${L} 0 0 1 ${pt(a + w)}Z"/>`);
+  }
+  bits.push(`<circle class="me-ring" r="${acc}"/><circle class="me" r="1.3"/>`);
+  for (const it of p.items) {
+    const g = it.place.type !== 'building' ? ' g' : '';
+    bits.push(`<g class="num${g}" data-id="${esc(it.place.id)}"><circle cx="${it.x.toFixed(1)}" cy="${(-it.y).toFixed(1)}" r="${front && front.place.id === it.place.id ? 3.6 : 3}"/><text x="${it.x.toFixed(1)}" y="${(-it.y).toFixed(1)}">${it.n}</text></g>`);
+  }
+  bits.push('</g>');
+  // north arrow + scale bar
+  bits.push(`<g class="meta"><text x="68" y="-66" text-anchor="middle">N</text><path class="scale" d="M68 -64v6M66.3 -61.5l1.7-2.5l1.7 2.5"/></g>`);
+  bits.push(`<g><path class="scale" d="M-68 68h10M-68 66.8v2.4M-58 66.8v2.4"/><text class="meta" x="-68" y="64.5">10 M</text></g>`);
+  svg.innerHTML = bits.join('');
 }
 
-// ---- picking + rendering
-const visible = () => state.places.filter((p) => state.filter === 'all' || p.type === state.filter);
+// ---- list + card
+function frontItem() {
+  const p = state.plan;
+  if (!p || !p.items.length || state.mode !== 'gps' || state.heading == null) return null;
+  const pick = pickInFront(state.origin, state.heading, p.items.map((i) => i.place), { maxM: R });
+  return p.items.find((i) => i.place.id === pick?.id) ?? null;
+}
 
-function update() {
-  const origin = state.mode === 'tap' ? state.tap : state.pos;
-  if (!origin) return render();
-  const heading = state.mode === 'tap' ? null : state.heading;
-  state.current = pickInFront(origin, heading, visible());
+function renderList() {
+  const p = state.plan, front = frontItem();
+  $('list').innerHTML = (p?.items ?? []).map((it) => {
+    const m = cardModel(it.place, state.lang);
+    const year = it.place.year ? `· ${esc(it.place.year)}` : '';
+    const tag = front && front.place.id === it.place.id ? `<span class="front">${esc(t('front', state.lang))}</span>` : '';
+    return `<li tabindex="0" class="${esc(it.place.type)}" data-id="${esc(it.place.id)}"><span class="n">${it.n}.</span><span class="nm">${esc(m.title)}</span><span class="yr">${year}${tag}</span></li>`;
+  }).join('');
+}
+
+function openCard(id) {
+  const place = state.places.find((p) => p.id === id);
+  if (!place) return;
+  $('sheet-body').innerHTML = renderCard(cardModel(place, state.lang), state.lang);
+  $('sheet').hidden = false;
+  $('back').focus();
+}
+
+function render() {
+  $('title').textContent = t('around', state.lang);
+  $('caption').textContent = t('fig', state.lang);
+  $('refresh').textContent = t('refresh', state.lang);
+  $('back').textContent = t('back', state.lang);
+  $('compass').textContent = t('compass', state.lang);
+  $('lang').textContent = state.lang === 'en' ? 'EN · pt' : 'PT · en';
+  document.documentElement.lang = state.lang;
+  $('acc').textContent = state.mode === 'gps' && state.acc ? `±${Math.round(state.acc)} M` : '';
+  let status = state.note;
+  if (state.plan && !state.plan.items.length) status = `${t('nothing', state.lang)} ${t('pilot', state.lang)}`;
+  $('status').textContent = status;
+  draw();
+  renderList();
+}
+
+// ---- data flow
+function rebuild() {
+  if (!state.origin) return;
+  state.plan = buildPlan(state.origin, state.osm, state.places, { radius: R });
   render();
 }
 
-function show(p, mode, at) { state.mode = mode; state.tap = at; state.current = p; render(); }
-
-function render() {
-  const body = $('sheet-body');
-  if (state.current) body.innerHTML = renderCard(cardModel(state.current, state.lang), state.lang);
-  else body.innerHTML = `<div class="empty"><p>${t('nothing', state.lang)}</p><p class="sub">${t('pilot', state.lang)}</p></div>`;
-  $('status').textContent = statusText();
-  $('locate').hidden = !(state.mode === 'tap' && state.pos);
-  document.documentElement.style.setProperty('--sheet-h', $('sheet').offsetHeight + 'px');
-  drawPlaces();
+async function loadOSM() {
+  const o = state.origin;
+  if (!o || !inZone(o)) { state.osm = []; rebuild(); return; }
+  const key = `${o.lat.toFixed(4)},${o.lon.toFixed(4)}`;
+  if (state.osmFor === key) return rebuild();
+  state.osmFor = key;
+  const keepNote = state.note;
+  try {
+    state.osm = await fetchOSM(o);
+    if (state.note === t('noPlan', state.lang)) state.note = keepNote;
+  } catch {
+    state.osm = [];
+    state.osmFor = null;
+    state.note = t('noPlan', state.lang);
+  }
+  rebuild();
 }
 
-function statusText() {
-  if (state.gps === 'denied') return t('noLocation', state.lang);
-  if (!state.current) return 'Lisboa';
-  const origin = state.mode === 'tap' ? state.tap : state.pos;
-  if (state.mode === 'gps' && origin && state.current.polygon) return cardModel(state.current, state.lang).title || 'Lisboa';
-  return 'Lisboa';
-}
-
-function applyLang() {
-  document.documentElement.lang = state.lang;
-  $('lang').textContent = state.lang === 'en' ? 'EN · pt' : 'PT · en';
-  for (const o of $('filter').options) o.textContent = t('filter.' + o.value, state.lang);
-  $('compass').textContent = t('compass', state.lang);
-}
-
-// ---- throttled re-pick (max 4/s)
 let pending = false;
-const schedule = () => { if (pending) return; pending = true; setTimeout(() => { pending = false; update(); }, 250); };
+const schedule = () => { if (pending) return; pending = true; setTimeout(() => { pending = false; loadOSM(); }, 300); };
+
+function setOrigin(o, mode) { state.origin = o; state.mode = mode; rebuild(); schedule(); }
 
 // ---- location
-function onPos(g) {
+navigator.geolocation?.watchPosition((g) => {
   state.gps = 'ok';
   state.pos = { lat: g.coords.latitude, lon: g.coords.longitude };
-  me.setLatLng([state.pos.lat, state.pos.lon]).addTo(map);
-  if (!state.centered) { map.setView([state.pos.lat, state.pos.lon], 17); state.centered = true; }
-  drawWedge();
-  if (state.mode === 'gps') schedule();
-}
-function onPosError() { state.gps = 'denied'; render(); }
-if ('geolocation' in navigator) {
-  navigator.geolocation.watchPosition(onPos, onPosError, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
-} else onPosError();
+  state.acc = g.coords.accuracy;
+  if (state.mode === 'gps') { if (state.note === t('fallback', state.lang)) state.note = ''; setOrigin(state.pos, 'gps'); }
+}, () => {
+  state.gps = 'denied';
+  if (!state.origin) { state.note = t('fallback', state.lang); setOrigin(ESTRELA, 'tap'); }
+}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
+if (!navigator.geolocation) { state.note = t('fallback', state.lang); setOrigin(ESTRELA, 'tap'); }
 
 // ---- compass
-function drawWedge() {
-  if (!state.pos || state.heading == null) { wedge.remove(); return; }
-  const pts = [[state.pos.lat, state.pos.lon]];
-  for (let a = -30; a <= 30; a += 10) {
-    const b = ((state.heading + a) * Math.PI) / 180, d = 60 / 111320;
-    pts.push([state.pos.lat + d * Math.cos(b), state.pos.lon + (d * Math.sin(b)) / Math.cos((state.pos.lat * Math.PI) / 180)]);
-  }
-  wedge.setLatLngs(pts).addTo(map);
-}
 function onOrient(e) {
   const h = e.webkitCompassHeading ?? (e.absolute && e.alpha != null ? 360 - e.alpha : null);
   if (h == null) return;
   state.heading = h;
-  drawWedge();
-  if (state.mode === 'gps') schedule();
-}
-function listenCompass() {
-  addEventListener('deviceorientationabsolute', onOrient, true);
-  addEventListener('deviceorientation', onOrient, true);
+  $('compass').hidden = true;
+  if (state.plan) { draw(); renderList(); }
 }
 const DOE = window.DeviceOrientationEvent;
 if (DOE) {
-  listenCompass();
-  // iOS sends nothing until asked from a tap: offer the button only if no heading arrives
+  addEventListener('deviceorientationabsolute', onOrient, true);
+  addEventListener('deviceorientation', onOrient, true);
   if (typeof DOE.requestPermission === 'function') {
     setTimeout(() => { if (state.heading == null) $('compass').hidden = false; }, 1500);
-    $('compass').onclick = async () => {
-      try { await DOE.requestPermission(); } catch {}
-      $('compass').hidden = true;
-    };
+    $('compass').onclick = async () => { try { await DOE.requestPermission(); } catch {} $('compass').hidden = true; };
   }
 }
 
-// ---- controls
-map.on('click', (e) => tapAt(e.latlng.lat, e.latlng.lng));
-function tapAt(lat, lon) { state.mode = 'tap'; state.tap = { lat, lon }; update(); }
-$('locate').onclick = () => { state.mode = 'gps'; if (state.pos) map.setView([state.pos.lat, state.pos.lon]); update(); };
-$('filter').onchange = (e) => { state.filter = e.target.value; update(); };
+// ---- interaction
+$('plan').addEventListener('click', (e) => {
+  const hit = e.target.closest('[data-id]');
+  if (hit) return openCard(hit.dataset.id);
+  const svg = $('plan'), r = svg.getBoundingClientRect();
+  const x = ((e.clientX - r.left) / r.width) * 150 - 75, y = -(((e.clientY - r.top) / r.height) * 150 - 75);
+  state.note = t('tapped', state.lang);
+  setOrigin(toLatLon({ x, y }, state.origin), 'tap');
+});
+$('list').addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); });
+$('list').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); } });
+$('back').onclick = () => { $('sheet').hidden = true; };
+addEventListener('keydown', (e) => { if (e.key === 'Escape') $('sheet').hidden = true; });
+$('refresh').onclick = () => {
+  state.osmFor = null;
+  if (state.pos) { state.note = ''; setOrigin(state.pos, 'gps'); } else schedule();
+};
 $('lang').onclick = () => {
   state.lang = state.lang === 'en' ? 'pt' : 'en';
   try { localStorage.setItem('lang', state.lang); } catch {}
-  applyLang(); render();
+  for (const k of ['fallback', 'tapped', 'noPlan']) if (state.note === t(k, state.lang === 'en' ? 'pt' : 'en')) state.note = t(k, state.lang);
+  render();
 };
 
 // ---- data
-const src = new URLSearchParams(location.search).get('data') || 'data/places.json';
-applyLang();
+fetch('data/places.json').then((r) => r.json()).then((d) => { state.places = d; rebuild(); }).catch(() => {});
 render();
-fetch(src).then((r) => r.json()).then((d) => { state.places = d; update(); }).catch(() => render());
-
-window.app = { tapAt, state, bearingDeg };
+window.app = { state };
