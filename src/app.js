@@ -1,6 +1,7 @@
 // UI: a drawn plan you can drag around + numbered list + label card.
 import { pickInFront, distanceM } from './geo.js';
-import { buildPlan, toLatLon, withinBox } from './plan.js';
+import { buildPlan, toLatLon, toXY, withinBox } from './plan.js';
+import { highlights, nextStep, stepText, distanceToRoute, fetchRoute } from './route.js';
 import { fetchOSM } from './osm.js';
 import { prefetchTiles } from './tiles.js';
 import { fetchWikidataPlaces } from './wikidata.js';
@@ -18,7 +19,7 @@ const state = {
   lisbon: [], wd: new Map(), wdCells: new Set(), lang: 'en',
   pos: null, acc: null, heading: null,
   view: null, mode: 'follow', // 'follow' keeps the view on you; 'free' after a drag or a pinned link
-  osm: [], plan: null, note: '', busy: '',
+  osm: [], plan: null, note: '', busy: '', route: null,
 };
 try { state.lang = localStorage.getItem('lang') || 'en'; } catch {}
 
@@ -45,6 +46,12 @@ function draw() {
     const { x, y, angle } = s.label;
     bits.push(`<text class="sname" transform="translate(${P(x, y)}) rotate(${(-angle).toFixed(1)})" text-anchor="middle" dominant-baseline="central">${esc(s.name)}</text>`);
   }
+  if (state.route) {
+    const pts = state.route.coords.map(([lon, lat]) => { const q = toXY({ lat, lon }, state.view); return [q.x, q.y]; });
+    bits.push(`<path class="route" d="${lineD(pts)}"/>`);
+    const tq = toXY(state.route.target, state.view);
+    if (Math.max(Math.abs(tq.x), Math.abs(tq.y)) <= 72) bits.push(`<g class="target"><circle cx="${tq.x.toFixed(1)}" cy="${(-tq.y).toFixed(1)}" r="4.2"/><circle cx="${tq.x.toFixed(1)}" cy="${(-tq.y).toFixed(1)}" r="1.4"/></g>`);
+  }
   for (const tr of p.trees) bits.push(`<g class="tree"><circle cx="${tr.x.toFixed(1)}" cy="${(-tr.y).toFixed(1)}" r="3.2"/><path d="M${(tr.x - 1.4).toFixed(1)} ${(-tr.y).toFixed(1)}h2.8M${tr.x.toFixed(1)} ${(-tr.y - 1.4).toFixed(1)}v2.8"/></g>`);
   if (p.me) {
     const { x, y } = p.me;
@@ -61,6 +68,14 @@ function draw() {
     bits.push(`<g class="num${g}" data-id="${esc(it.place.id)}"><circle cx="${it.x.toFixed(1)}" cy="${(-it.y).toFixed(1)}" r="${front && front.place.id === it.place.id ? 3.6 : 3}"/><text x="${it.x.toFixed(1)}" y="${(-it.y).toFixed(1)}">${it.n}</text></g>`);
   }
   bits.push('</g></g>');
+  if (state.route) {
+    const tq = toXY(state.route.target, state.view);
+    if (Math.max(Math.abs(tq.x), Math.abs(tq.y)) > 72) {
+      const k = 66 / Math.max(Math.abs(tq.x), Math.abs(tq.y));
+      const ax = tq.x * k, ay = -tq.y * k, ang = (Math.atan2(ay, ax) * 180) / Math.PI;
+      bits.push(`<g class="edge" transform="translate(${ax.toFixed(1)} ${ay.toFixed(1)}) rotate(${ang.toFixed(1)})"><path d="M-3 -2.4L2 0L-3 2.4Z"/></g>`);
+    }
+  }
   bits.push(`<g class="meta"><text x="68" y="-66" text-anchor="middle">N</text><path class="scale" d="M68 -64v6M66.3 -61.5l1.7-2.5l1.7 2.5"/></g>`);
   bits.push(`<g><path class="scale" d="M-68 68h10M-68 66.8v2.4M-58 66.8v2.4"/><text class="meta" x="-68" y="64.5">10 M</text></g>`);
   svg.innerHTML = bits.join('');
@@ -89,9 +104,12 @@ const fmtDist = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} M` : `${(m / 1000
 function renderAll() {
   const from = state.pos || state.view;
   if (!from) return;
-  const all = places().map((p) => ({ p, d: distanceM(from, p) })).sort((a, b) => a.d - b.d);
+  const all = places().map((p) => ({ p, d: distanceM(from, p) })).filter((x) => x.d <= 5000).sort((a, b) => a.d - b.d);
   $('all-note').textContent = t('allNote', state.lang);
-  $('all').innerHTML = ['garden', 'tree', 'building'].map((type) => {
+  const hi = highlights(places(), from, { maxM: 5000 });
+  const row = (p, d) => `<li tabindex="0" class="${esc(p.type)}" data-id="${esc(p.id)}"><span class="nm">${esc(cardModel(p, state.lang).title)}</span><span class="yr">${p.year ? esc(p.year) + ' · ' : ''}${fmtDist(d)}</span></li>`;
+  const hiHtml = hi.length ? `<section class="highlights"><h3>${esc(t('highlights', state.lang))} <span>★</span></h3><ol class="list">${hi.map((p) => row(p, distanceM(from, p))).join('')}</ol></section>` : '';
+  $('all').innerHTML = hiHtml + ['garden', 'tree', 'building'].map((type) => {
     const rows = all.filter((x) => x.p.type === type);
     if (!rows.length) return '';
     return `<section class="${type}"><h3>${esc(t('group.' + type, state.lang))} <span>${rows.length}</span></h3><ol class="list">${rows.map(({ p, d }) =>
@@ -116,6 +134,60 @@ function openCard(id) {
   $('back').focus();
 }
 
+function routeRemaining() {
+  const r = state.route;
+  const from = state.pos || r.from;
+  const geomLen = r.coords.slice(1).reduce((s, c, i) => s + distanceM({ lat: r.coords[i][1], lon: r.coords[i][0] }, { lat: c[1], lon: c[0] }), 0) || 1;
+  const along = nextStep({ coords: r.coords, steps: [r.steps.at(-1)] }, from).inM;
+  return Math.min(r.distance, (r.distance * along) / geomLen);
+}
+
+function renderRouteBar() {
+  const r = state.route, bar = $('routebar');
+  bar.hidden = !r;
+  if (!r) return;
+  const title = cardModel(r.place, state.lang).title;
+  $('rb-target').textContent = '→ ' + title;
+  $('route-end').textContent = t('end', state.lang);
+  if (r.busy) { $('rb-next').textContent = t('routing', state.lang); $('rb-meta').textContent = ''; return; }
+  const here = state.pos || r.from;
+  if (state.pos && distanceM(state.pos, r.target) < 25) { $('rb-next').textContent = t('arrived', state.lang); $('rb-meta').textContent = ''; return; }
+  const left = routeRemaining();
+  const n = nextStep(r, here);
+  const step = stepText(n.step, state.lang, title);
+  $('rb-next').textContent = n.step.type === 'arrive' ? step : `${step} · ${t('in', state.lang)} ${fmtDist(n.inM).toLowerCase()}`;
+  $('rb-meta').textContent = `${fmtDist(left)} · ${Math.max(1, Math.round(left / 1.25 / 60))} ${t('min', state.lang)}`;
+}
+
+async function startRoute(place) {
+  const from = state.pos || state.view;
+  if (!from) return;
+  state.route = { place, target: { lat: place.lat, lon: place.lon }, from, coords: [], steps: [], distance: 0, busy: true };
+  $('sheet').hidden = true;
+  showTab('plan');
+  if (state.pos) setView(state.pos, 'follow'); else render();
+  try {
+    const r = await fetchRoute(from, state.route.target);
+    if (state.route?.place.id !== place.id) return;
+    Object.assign(state.route, r, { busy: false, at: Date.now() });
+  } catch {
+    state.route = null;
+    state.note = t('noRoute', state.lang);
+  }
+  render();
+}
+
+let rerouting = false;
+async function maybeReroute() {
+  const r = state.route;
+  if (!r || r.busy || rerouting || !state.pos || Date.now() - r.at < 20000) return;
+  if (distanceToRoute(r, state.pos) < 40) return;
+  rerouting = true;
+  try { Object.assign(r, await fetchRoute(state.pos, r.target), { at: Date.now(), from: state.pos }); } catch { r.at = Date.now(); }
+  rerouting = false;
+  render();
+}
+
 function render() {
   $('title').textContent = t('around', state.lang);
   $('caption').textContent = t('fig', state.lang);
@@ -134,6 +206,8 @@ function render() {
   let status = state.busy || state.note;
   if (!state.busy && state.plan && !state.plan.items.length && !status) status = t('nothing', state.lang);
   $('status').textContent = status;
+  $('go').textContent = t('go', state.lang);
+  renderRouteBar();
   draw();
   renderList();
 }
@@ -191,6 +265,7 @@ navigator.geolocation?.watchPosition((g) => {
   state.acc = g.coords.accuracy;
   if (state.note === t('fallback', state.lang)) state.note = '';
   if (state.mode === 'follow') setView(state.pos, 'follow'); else rebuild();
+  maybeReroute();
 }, () => {
   if (!state.view) { state.note = t('fallback', state.lang); setView(ESTRELA, 'free'); }
 }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
@@ -251,6 +326,8 @@ $('tab-plan').onclick = () => showTab('plan');
 $('tab-list').onclick = () => showTab('list');
 $('all').addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); });
 $('all').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); } });
+$('go').onclick = () => { const p = places().find((x) => x.id === cardId); if (p) startRoute(p); };
+$('route-end').onclick = () => { state.route = null; render(); };
 $('show-on-plan').onclick = () => {
   const p = places().find((x) => x.id === cardId);
   if (!p) return;

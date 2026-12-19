@@ -50,6 +50,13 @@ WIKIDATA = {"results": {"bindings": [
     wd("Q3", "Jardim Público de Beja", -7.8700, 38.0100, kind="garden"),
 ]}}
 
+OSRM = {"code": "Ok", "routes": [{"distance": 420, "duration": 300,
+    "geometry": {"coordinates": [[-7.8632, 38.0151], [-7.8632, 38.0152], [-7.8634, 38.0153]]},
+    "legs": [{"steps": [
+        {"maneuver": {"type": "depart", "location": [-7.8632, 38.0151]}, "name": "Largo de Santa Maria"},
+        {"maneuver": {"type": "turn", "modifier": "left", "location": [-7.8632, 38.0152]}, "name": "Rua do Castelo"},
+        {"maneuver": {"type": "arrive", "location": [-7.8634, 38.0153]}, "name": ""}]}]}]}
+
 def page(browser, geo=None, overpass="ok", cml="down"):
     ctx = browser.new_context(viewport={"width": 390, "height": 844},
                               geolocation=geo, permissions=["geolocation"] if geo else [])
@@ -67,6 +74,7 @@ def page(browser, geo=None, overpass="ok", cml="down"):
     pg.route("**/fonts.googleapis.com/**", lambda r: r.abort())
     pg.route("**/cdn.jsdelivr.net/**", lambda r: r.abort())
     pg.route("**/tiles.openfreemap.org/**", lambda r: r.abort())
+    pg.route("**/routing.openstreetmap.de/**", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(OSRM)))
     pg.route("**/query.wikidata.org/**", lambda r: r.fulfill(status=200, content_type="application/sparql-results+json", body=json.dumps(WIKIDATA)))
     return pg
 
@@ -191,7 +199,7 @@ def test_list_tab_shows_all_places_grouped_and_sorted(browser, url):
     pg.wait_for_selector("#all li")
     assert pg.is_hidden("#view-plan")
     heads = pg.locator("#all h3").all_inner_texts()
-    assert heads[0].startswith("BUILDINGS") or heads[0].startswith("GARDENS")
+    assert heads[0].startswith("HIGHLIGHTS") and heads[1].startswith("GARDENS")
     assert pg.locator("#all li").count() > 100               # the whole Lisbon pilot set
     first_garden = pg.locator("#all section.garden li .nm").first.inner_text()
     assert first_garden == "Jardim da Estrela"               # nearest garden first
@@ -206,3 +214,28 @@ def test_show_on_plan_pans_to_the_place(browser, url):
     v = pg.evaluate("window.app.state.view")
     assert abs(v["lat"] - 38.71675) < 1e-6 and abs(v["lon"] + 9.14911) < 1e-6
     pg.wait_for_selector("#home", state="visible")
+
+
+def test_list_tab_starts_with_highlights(browser, url):
+    pg = page(browser, BEJA, overpass="down"); pg.goto(url); pg.wait_for_selector("#list li")
+    pg.click("#tab-list"); pg.wait_for_selector("#all section.highlights li")
+    assert pg.locator("#all section").first.get_attribute("class") == "highlights"
+    assert pg.inner_text("#all section.highlights li:first-child .nm") == "Castelo de Beja"
+
+def test_take_me_there_draws_route_and_directions(browser, url):
+    pg = page(browser, BEJA, overpass="down"); pg.goto(url); pg.wait_for_selector("#list li")
+    pg.click("#list li:first-child"); pg.wait_for_selector("#sheet .card")
+    pg.click("#go")
+    pg.wait_for_selector("#routebar", state="visible")
+    bar = pg.inner_text("#routebar")
+    assert "Castelo de Beja" in bar and "420 M" in bar and "Turn left onto Rua do Castelo" in bar
+    pg.wait_for_selector("#plan path.route")
+    assert pg.is_hidden("#sheet")
+    pg.click("#route-end")
+    pg.wait_for_selector("#routebar", state="hidden")
+    assert pg.locator("#plan path.route").count() == 0
+
+def test_list_only_shows_places_nearby(browser, url):
+    pg = page(browser, BEJA, overpass="down"); pg.goto(url); pg.wait_for_selector("#list li")
+    pg.click("#tab-list"); pg.wait_for_selector("#all li")
+    assert "Jardim da Estrela" not in pg.inner_text("#all")

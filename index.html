@@ -24,6 +24,11 @@
   </nav>
 
   <div id="view-plan">
+  <div id="routebar" class="routebar" hidden aria-live="polite">
+    <div class="rb-top"><span id="rb-target"></span><button id="route-end" class="link">✕ end</button></div>
+    <div id="rb-next" class="rb-next"></div>
+    <div id="rb-meta" class="rb-meta"></div>
+  </div>
   <figure class="fig">
     <svg id="plan" viewBox="-75 -75 150 150" role="img" aria-label="Plan of the street around you"></svg>
     <figcaption id="caption">fig. 1 — tap the one you're looking at.</figcaption>
@@ -49,6 +54,7 @@
 
 <section id="sheet" class="card-sheet" hidden aria-modal="true" role="dialog">
   <div class="sheet-bar"><button id="back" class="link">← back</button><button id="show-on-plan" class="link">show on plan</button></div>
+  <button id="go" class="go">take me there →</button>
   <div id="sheet-body"></div>
 </section>
 
