@@ -6,6 +6,7 @@ import { fetchOSM } from './osm.js';
 import { prefetchTiles } from './tiles.js';
 import { fetchWikidataPlaces } from './wikidata.js';
 import { cardModel, renderCard } from './card.js';
+import { foodPlaces, FOOD_KINDS } from './food.js';
 import { t } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -21,11 +22,16 @@ const state = {
   view: null, mode: 'follow', // 'follow' keeps the view on you; 'free' after a drag or a pinned link
   osm: [], plan: null, note: '', busy: '', route: null, wdTries: {},
 };
-try { state.lang = localStorage.getItem('lang') || 'en'; state.rotate = localStorage.getItem('rotate') === '1'; } catch {}
+state.hungry = false;
+try { state.hungry = localStorage.getItem('mode') === 'food'; state.lang = localStorage.getItem('lang') || 'en'; state.rotate = localStorage.getItem('rotate') === '1'; } catch {}
 const rotDeg = () => (state.rotate && state.heading != null ? state.heading : 0);
 
 const R = 70;
-const places = () => [...state.lisbon, ...state.wd.values()];
+let foodMemo = { src: null, list: [] };
+const food = () => { if (foodMemo.src !== state.osm) foodMemo = { src: state.osm, list: foodPlaces(state.osm) }; return foodMemo.list; };
+const heritage = () => [...state.lisbon, ...state.wd.values()];
+const places = () => (state.hungry ? food() : heritage());
+const anyPlace = (id) => [...heritage(), ...food()].find((p) => p.id === id);
 
 // ---- drawing
 const P = (x, y) => `${x.toFixed(1)} ${(-y).toFixed(1)}`;
@@ -66,7 +72,7 @@ function draw() {
     bits.push(`<circle class="me-ring" cx="${x.toFixed(1)}" cy="${(-y).toFixed(1)}" r="${acc}"/><circle class="me" cx="${x.toFixed(1)}" cy="${(-y).toFixed(1)}" r="1.3"/>`);
   }
   for (const it of p.items) {
-    const g = it.place.type !== 'building' ? ' g' : '';
+    const g = it.place.type === 'food' ? ' f' : it.place.type !== 'building' ? ' g' : '';
     bits.push(`<g class="num${g}" data-id="${esc(it.place.id)}"><circle cx="${it.x.toFixed(1)}" cy="${(-it.y).toFixed(1)}" r="${front && front.place.id === it.place.id ? 3.6 : 3}"/><text x="${it.x.toFixed(1)}" y="${(-it.y).toFixed(1)}"${rot ? ` transform="rotate(${rot.toFixed(0)} ${it.x.toFixed(1)} ${(-it.y).toFixed(1)})"` : ''}>${it.n}</text></g>`);
   }
   bits.push('</g></g></g>');
@@ -107,8 +113,18 @@ const fmtDist = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} M` : `${(m / 1000
 function renderAll() {
   const from = state.pos || state.view;
   if (!from) return;
-  const all = places().map((p) => ({ p, d: distanceM(from, p) })).filter((x) => x.d <= 5000).sort((a, b) => a.d - b.d);
-  $('all-note').textContent = t('allNote', state.lang);
+  const all = places().map((p) => ({ p, d: distanceM(from, p) })).filter((x) => x.d <= (state.hungry ? 2500 : 5000)).sort((a, b) => a.d - b.d);
+  $('all-note').textContent = t(state.hungry ? 'localHint' : 'allNote', state.lang);
+  if (state.hungry) {
+    const groupOf = (p) => (p.local ? 'local' : p.kind);
+    $('all').innerHTML = FOOD_KINDS.map((k) => {
+      const rows = all.filter((x) => groupOf(x.p) === k);
+      if (!rows.length) return '';
+      return `<section class="food ${k}"><h3>${esc(t('kind.' + k, state.lang))} <span>${rows.length}</span></h3><ol class="list">${rows.map(({ p, d }) =>
+        `<li tabindex="0" class="food" data-id="${esc(p.id)}"><span class="nm">${esc(p.name.pt)}</span><span class="yr">${fmtDist(d)}</span></li>`).join('')}</ol></section>`;
+    }).join('') || `<p class="status">${esc(t('noFood', state.lang))}</p>`;
+    return;
+  }
   const hi = highlights(places(), from, { maxM: 5000 });
   const row = (p, d) => `<li tabindex="0" class="${esc(p.type)}" data-id="${esc(p.id)}"><span class="nm">${esc(cardModel(p, state.lang).title)}</span><span class="yr">${p.year ? esc(p.year) + ' · ' : ''}${fmtDist(d)}</span></li>`;
   const hiHtml = hi.length ? `<section class="highlights"><h3>${esc(t('highlights', state.lang))} <span>★</span></h3><ol class="list">${hi.map((p) => row(p, distanceM(from, p))).join('')}</ol></section>` : '';
@@ -129,7 +145,7 @@ function showTab(which) {
 
 let cardId = null;
 function openCard(id) {
-  const place = places().find((p) => p.id === id);
+  const place = anyPlace(id);
   if (!place) return;
   cardId = id;
   $('sheet-body').innerHTML = renderCard(cardModel(place, state.lang), state.lang);
@@ -191,7 +207,11 @@ async function maybeReroute() {
 }
 
 function render() {
-  $('title').textContent = t('around', state.lang);
+  $('title').textContent = t(state.hungry ? 'aroundFood' : 'around', state.lang);
+  $('mode-look').textContent = t('mode.look', state.lang);
+  $('mode-food').textContent = t('mode.food', state.lang);
+  $('mode-look').setAttribute('aria-pressed', String(!state.hungry));
+  $('mode-food').setAttribute('aria-pressed', String(state.hungry));
   $('caption').textContent = t('fig', state.lang);
   $('refresh').textContent = t('refresh', state.lang);
   $('back').textContent = t('back', state.lang);
@@ -206,7 +226,7 @@ function render() {
   $('home').hidden = !(state.mode === 'free' && state.pos);
   $('acc').textContent = state.mode === 'follow' && state.acc ? `±${Math.round(state.acc)} M` : '';
   let status = state.busy || state.note;
-  if (!state.busy && state.plan && !state.plan.items.length && !status) status = t('nothing', state.lang);
+  if (!state.busy && state.plan && !state.plan.items.length && !status) status = t(state.hungry ? 'noFood' : 'nothing', state.lang);
   $('status').textContent = status;
   $('go').textContent = t('go', state.lang);
   $('orient').textContent = t(state.rotate ? 'orient.on' : 'orient.off', state.lang);
@@ -340,6 +360,9 @@ svg.addEventListener('pointerup', endDrag);
 svg.addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.id) { drag = null; svg.classList.remove('dragging'); rebuild(); } });
 
 $('orient').onclick = () => toggleRotate();
+const setMode = (hungry) => { state.hungry = hungry; try { localStorage.setItem('mode', hungry ? 'food' : 'look'); } catch {} rebuild(); if (!$('view-list').hidden) renderAll(); };
+$('mode-look').onclick = () => setMode(false);
+$('mode-food').onclick = () => setMode(true);
 $('home').onclick = () => { if (state.pos) setView(state.pos, 'follow'); };
 $('list').addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); });
 $('list').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); } });
@@ -348,10 +371,10 @@ $('tab-plan').onclick = () => showTab('plan');
 $('tab-list').onclick = () => showTab('list');
 $('all').addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); });
 $('all').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); } });
-$('go').onclick = () => { const p = places().find((x) => x.id === cardId); if (p) startRoute(p); };
+$('go').onclick = () => { const p = anyPlace(cardId); if (p) startRoute(p); };
 $('route-end').onclick = () => { state.route = null; render(); };
 $('show-on-plan').onclick = () => {
-  const p = places().find((x) => x.id === cardId);
+  const p = anyPlace(cardId);
   if (!p) return;
   $('sheet').hidden = true;
   showTab('plan');

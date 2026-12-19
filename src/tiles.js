@@ -1,5 +1,6 @@
 // Building outlines, park outlines and street names anywhere, from OpenFreeMap
 // vector tiles (OpenStreetMap data). The tile decoder loads only when needed.
+import { isFoodTag } from './food.js';
 const TILEJSON = 'https://tiles.openfreemap.org/planet';
 const Z = 14;
 
@@ -93,6 +94,15 @@ async function decodeTile(k) {
     add('building', 'building', false);
     add('transportation_name', 'line', true);
     add('park', 'park', false);
+    const POI = vt.layers.poi;
+    if (POI) for (let i = 0; i < POI.length; i++) {
+      const f = POI.feature(i), pr = f.properties;
+      const kind = isFoodTag(pr.subclass) ? pr.subclass : isFoodTag(pr.class) ? pr.class : null;
+      const name = pr['name:pt'] || pr.name;
+      if (!kind || !name || f.type !== 1) continue;
+      const pt = f.loadGeometry()[0][0], ll = tileToLatLon(Z, x, y, pt.x, pt.y, POI.extent);
+      out.push({ type: 'node', id: `poi-${k}-${i}`, lat: ll.lat, lon: ll.lon, tags: { food: kind, name }, bbox: { s: ll.lat, n: ll.lat, w: ll.lon, e: ll.lon } });
+    }
     const T = vt.layers.transportation;
     if (T) for (let i = 0; i < T.length; i++) {
       const f = T.feature(i), cls = f.properties.class;

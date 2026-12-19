@@ -13,6 +13,8 @@ def sq(lat, lon, d=0.00012):
 FIXTURE = {"elements": [
     {"type": "way", "id": 1, "tags": {"building": "church"}, "geometry": sq(38.71317, -9.16060)},
     {"type": "way", "id": 2, "tags": {"building": "yes"}, "geometry": sq(38.71270, -9.16110, 0.00006)},
+    {"type": "node", "id": 50, "lat": 38.71305, "lon": -9.16080, "tags": {"amenity": "restaurant", "name": "Tasca do Largo"}},
+    {"type": "node", "id": 51, "lat": 38.71290, "lon": -9.16050, "tags": {"amenity": "cafe", "name": "Café da Estrela"}},
     {"type": "way", "id": 4, "tags": {"road": "secondary"}, "geometry": [{"lat": 38.7128, "lon": -9.1615}, {"lat": 38.7140, "lon": -9.1590}]},
     {"type": "way", "id": 3, "tags": {"highway": "secondary", "name": "Calçada da Estrela"},
      "geometry": [{"lat": 38.7128, "lon": -9.1615}, {"lat": 38.7140, "lon": -9.1590}]},
@@ -279,3 +281,30 @@ def test_drag_on_rotated_plan_moves_view_the_right_way(browser, url):
     v = pg.evaluate("window.app.state.view")
     # facing east, screen-up is east; a finger dragged down reveals what is ahead → view moves east
     assert v["lon"] > ESTRELA["longitude"] + 0.0002
+
+
+def test_hungry_mode_lists_places_to_eat(browser, url):
+    pg = page(browser, BASILICA); pg.goto(url); pg.wait_for_selector("#plan path.bld")
+    pg.click("#mode-food")
+    assert pg.get_attribute("#mode-food", "aria-pressed") == "true"
+    pg.wait_for_selector("#list li.food")
+    assert pg.inner_text("#title") == "FOOD AROUND YOU"
+    names = pg.locator("#list li .nm").all_inner_texts()
+    assert set(names) == {"Tasca do Largo", "Café da Estrela"}
+    assert pg.locator("#plan .num.f").count() == 2
+    assert pg.locator("#plan path.bld.on").count() == 0            # heritage is not highlighted when hungry
+
+def test_hungry_list_tab_groups_by_kind_and_card_links_google(browser, url):
+    pg = page(browser, BASILICA); pg.goto(url); pg.wait_for_selector("#plan path.bld")
+    pg.click("#mode-food"); pg.wait_for_selector("#list li.food")
+    pg.click("#tab-list"); pg.wait_for_selector("#all h3")
+    heads = pg.locator("#all h3").all_inner_texts()
+    assert heads[0].startswith("LOCAL FOOD") and heads[1].startswith("CAFÉ")
+    pg.click("#all li.food >> nth=0"); pg.wait_for_selector("#sheet .card")
+    assert pg.locator("#sheet a[href*='google.com/maps/search']").count() == 1
+    assert pg.is_visible("#go")
+
+def test_mode_is_remembered(browser, url):
+    pg = page(browser, BASILICA); pg.goto(url); pg.wait_for_selector("#plan path.bld")
+    pg.click("#mode-food"); pg.reload(); pg.wait_for_selector("#list li.food")
+    pg.click("#mode-look"); pg.wait_for_selector("#list li.building")

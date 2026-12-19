@@ -90,3 +90,16 @@ figcaption{font-size:12px;margin-top:8px}
 #plan .compass circle{fill:var(--paper);stroke:var(--ink);stroke-width:.4}
 #orient[aria-pressed=true]{font-weight:500}
 .foot{flex-wrap:wrap;row-gap:0}
+:root{--food:#a3541c}
+.modes{display:flex;gap:6px;margin-top:12px}
+.modes button{flex:1;font:500 12px "IBM Plex Mono",monospace;letter-spacing:.06em;min-height:44px;border:1.5px dashed var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.modes button[aria-pressed=true]{border-style:solid;background:#f0dde1}
+#mode-food[aria-pressed=true]{border-color:var(--food);color:var(--food);background:#f6e6da}
+.modes button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#plan .num.f circle{stroke:var(--food)}
+#plan .num.f text{fill:var(--food)}
+.list li.food .n{color:var(--food)}
+#all section.food h3{color:var(--food);border-color:var(--food)}
+#all section.food.local h3{background:#f6e6da;padding:6px 4px}
+.card.food .tag .t{color:var(--food)}
+.links{font-size:13px;margin:16px 0 0}

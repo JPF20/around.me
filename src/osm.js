@@ -45,12 +45,12 @@ async function fromCity(o, r) {
 }
 
 async function fromOverpass(o, r) {
-  const q = `[out:json][timeout:20];(way["building"](around:${r},${o.lat},${o.lon});way["highway"]["name"](around:${r + 40},${o.lat},${o.lon}););out geom;`;
+  const q = `[out:json][timeout:20];(way["building"](around:${r},${o.lat},${o.lon});way["highway"]["name"](around:${r + 40},${o.lat},${o.lon});node["amenity"~"^(restaurant|cafe|bar|pub|ice_cream)$"]["name"](around:2000,${o.lat},${o.lon}););out geom;`;
   const j = await getJSON(OVERPASS, { method: 'POST', body: 'data=' + encodeURIComponent(q) }, 20000);
   return j.elements ?? [];
 }
 
-const fn_isTiles = (els) => els.length && String(els[0].id).match(/^(building|transportation_name|park|road)-/);
+const fn_isTiles = (els) => els.length && String(els[0].id).match(/^(building|transportation_name|park|road|poi)-/);
 
 export async function fetchOSM(o, r = 110, { lisbon = true } = {}) {
   const key = `${o.lat.toFixed(4)},${o.lon.toFixed(4)}`;

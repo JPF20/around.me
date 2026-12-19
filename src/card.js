@@ -22,7 +22,8 @@ export function cardModel(place, lang = 'en') {
   }
   return {
     type: place.type,
-    tag: [t('type.' + place.type, lang), place.year].filter(Boolean).join(' · '),
+    tag: [place.kind ? t('kind.' + place.kind, lang) : t('type.' + place.type, lang), place.year].filter(Boolean).join(' · '),
+    links: place.links ?? [],
     title: pick(place.name, lang),
     lines, unverified, sources,
     species: place.species,
@@ -44,6 +45,7 @@ export function renderCard(m, lang = 'en') {
 ${m.blurb ? `<p class="blurb"${m.blurbLang !== lang ? ` lang="${m.blurbLang}"` : ''}>${esc(m.blurb)}${m.blurbLang !== lang ? ` <span class="pt">(PT)</span>` : ''}</p>` : ''}
 ${m.species?.length ? `<div class="sp">${m.species.map((s) => `<i>${esc(s)}</i>`).join('')}</div>` : ''}
 ${m.unverified.length ? `<p class="unv">${esc(t('unverified', lang))}: ${m.unverified.map((k) => esc(t('f.' + k, lang))).join(', ')}</p>` : ''}
+${m.links?.length ? `<p class="links">${m.links.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} — ${esc(t('reviews', lang))} ↗</a>`).join('<br>')}</p>` : ''}
 <div class="foot">${m.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)} ↗</a>`).join(' · ')}</div>
 </article>`;
 }
