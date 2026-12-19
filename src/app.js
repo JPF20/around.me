@@ -339,7 +339,6 @@ function render() {
   if (!state.busy && state.plan && !state.plan.items.length && !status) status = t(state.hungry ? 'noFood' : 'nothing', state.lang);
   $('status').textContent = status;
   $('go').textContent = t('go', state.lang);
-  $('theme').textContent = t(document.documentElement.classList.contains('apple') ? 'theme.toOriginal' : 'theme.toApple', state.lang);
   renderRouteBar();
   renderDishes();
   document.documentElement.style.setProperty('--dock-h', document.querySelector('.dock').offsetHeight + 'px');
@@ -487,11 +486,6 @@ $('list').addEventListener('click', (e) => { const li = e.target.closest('li[dat
 $('list').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); } });
 $('back').onclick = () => { $('sheet').hidden = true; };
 $('see-all').onclick = () => showTab('list');
-$('theme').addEventListener('click', () => {
-  const apple = document.documentElement.classList.contains('apple');
-  try { localStorage.setItem('theme', apple ? 'original' : 'apple'); } catch {}
-  const u = new URL(location.href); u.searchParams.delete('tema'); location.replace(u);
-});
 $('dishes').addEventListener('click', (e) => { const b = e.target.closest('[data-dish]'); if (b) openDish(b.dataset.dish); });
 $('sheet-body').addEventListener('click', (e) => { const li = e.target.closest('.dish li[data-id]'); if (li) openCard(li.dataset.id); });
 $('all-close').onclick = () => showTab('plan');

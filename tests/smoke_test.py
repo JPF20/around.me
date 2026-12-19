@@ -493,12 +493,9 @@ def test_country_without_a_list_gets_automatic_dishes_marked_as_such(browser, ur
     pg.click("#dishes button:has-text('bigos')"); pg.wait_for_selector("#sheet:not([hidden])")
     assert "não verificada" in pg.inner_text("#sheet-body")
 
-def test_apple_design_is_a_switch_that_sticks(browser, url):
+def test_original_design_only_even_for_phones_that_tried_apple(browser, url):
     pg = page(browser)
-    pg.goto(url + ("&" if "?" in url else "?") + "tema=apple"); pg.wait_for_selector("#list li")
-    assert pg.evaluate("document.documentElement.classList.contains('apple')")
-    assert pg.evaluate("getComputedStyle(document.querySelector('.go')).borderRadius") != "0px"
-    pg.goto(url); pg.wait_for_selector("#list li")
-    assert pg.evaluate("document.documentElement.classList.contains('apple')")      # remembered
-    pg.click("#theme"); pg.wait_for_load_state("load"); pg.wait_for_selector("#list li")
-    assert not pg.evaluate("document.documentElement.classList.contains('apple')")  # back to original
+    pg.add_init_script("localStorage.setItem('theme','apple')")
+    pg.goto(url + "?tema=apple"); pg.wait_for_selector("#list li")
+    assert not pg.evaluate("document.documentElement.classList.contains('apple')")
+    assert pg.evaluate("localStorage.getItem('theme')") is None
