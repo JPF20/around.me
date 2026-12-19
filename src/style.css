@@ -4,7 +4,7 @@ html,body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 "IBM P
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 [hidden]{display:none!important}
 a{color:var(--ink)}
-.sheet{max-width:460px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 24px)}
+.sheet{max-width:460px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + var(--dock-h,96px) + 20px)}
 
 .head{display:flex;justify-content:space-between;font-size:12px;letter-spacing:.06em;padding-bottom:8px;border-bottom:1.5px solid var(--ink)}
 .fig{margin:14px 0 0}
@@ -41,8 +41,6 @@ figcaption{font-size:12px;margin-top:8px}
 #lang{margin-left:auto}
 .credit{font-size:11px;color:var(--mute);margin:10px 0 0}
 
-.card-sheet{position:fixed;inset:0;z-index:10;background:var(--paper);overflow:auto;padding:calc(env(safe-area-inset-top) + 12px) 18px 30px}
-.card-sheet>*{max-width:460px;margin-left:auto;margin-right:auto;display:block}
 .card{border-top:1.5px solid var(--ink);margin-top:8px;padding-top:12px}
 .tag{display:flex;justify-content:space-between;font-size:12px;letter-spacing:.06em}
 .card.garden .tag .t,.card.tree .tag .t{color:var(--green)}
@@ -56,24 +54,16 @@ figcaption{font-size:12px;margin-top:8px}
 .sp i{font-size:12px;border:1px solid var(--green);color:var(--green);padding:2px 8px}
 .unv{font-size:11px;color:#a05a00;margin:12px 0 0}
 .card .foot{border-top:1px solid var(--line);margin-top:18px;padding-top:8px;font-size:11px;display:block}
-.card-sheet>#back{width:100%;text-align:left}
 #plan{cursor:grab;touch-action:none}
 #plan.dragging{cursor:grabbing}
 #plan .road{fill:none;stroke:var(--line);stroke-width:.35;stroke-linecap:round;stroke-linejoin:round}
 #plan .road.major{stroke-width:.7}
 #plan .road.path{stroke-dasharray:1 1}
-#home{font-weight:500}
-.tabs{display:flex;gap:0;margin-top:12px;border:1.5px solid var(--ink)}
-.tabs button{flex:1;font:500 12px "IBM Plex Mono",monospace;letter-spacing:.08em;min-height:40px;background:transparent;color:var(--ink);border:0;cursor:pointer}
-.tabs button+button{border-left:1.5px solid var(--ink)}
-.tabs button[aria-selected=true]{background:var(--ink);color:var(--paper)}
-.tabs button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 #all section{margin-top:18px}
 #all h3{font:500 12px "IBM Plex Mono",monospace;letter-spacing:.06em;margin:0;padding-bottom:6px;border-bottom:1.5px solid var(--ink);display:flex;justify-content:space-between}
 #all section.garden h3,#all section.tree h3{color:var(--green);border-color:var(--green)}
 #all .list li{grid-template-columns:minmax(0,1fr) auto}
 .sheet-bar{display:flex;justify-content:space-between}
-.card-sheet>.sheet-bar #back{width:auto}
 #plan .route{fill:none;stroke:var(--ink);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:3 1.6}
 #plan .target circle{fill:none;stroke:var(--ink);stroke-width:.8}
 #plan .target circle+circle{fill:var(--ink)}
@@ -88,14 +78,7 @@ figcaption{font-size:12px;margin-top:8px}
 #all section.highlights h3{color:var(--ink);border-color:var(--ink)}
 #plan .compass{cursor:pointer}
 #plan .compass circle{fill:var(--paper);stroke:var(--ink);stroke-width:.4}
-#orient[aria-pressed=true]{font-weight:500}
-.foot{flex-wrap:wrap;row-gap:0}
 :root{--food:#a3541c}
-.modes{display:flex;gap:6px;margin-top:12px}
-.modes button{flex:1;font:500 12px "IBM Plex Mono",monospace;letter-spacing:.06em;min-height:44px;border:1.5px dashed var(--ink);background:transparent;color:var(--ink);cursor:pointer}
-.modes button[aria-pressed=true]{border-style:solid;background:#f0dde1}
-#mode-food[aria-pressed=true]{border-color:var(--food);color:var(--food);background:#f6e6da}
-.modes button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 #plan .num.f circle{stroke:var(--food)}
 #plan .num.f text{fill:var(--food)}
 .list li.food .n{color:var(--food)}
@@ -103,8 +86,40 @@ figcaption{font-size:12px;margin-top:8px}
 #all section.food.local h3{background:#f6e6da;padding:6px 4px}
 .card.food .tag .t{color:var(--food)}
 .links{font-size:13px;margin:16px 0 0}
-.travel{display:flex;gap:0;margin-top:8px}
-.travel button{flex:1;font:400 11px "IBM Plex Mono",monospace;letter-spacing:.06em;min-height:36px;border:0;border-bottom:1.5px solid var(--line);background:transparent;color:var(--mute);cursor:pointer}
-.travel button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--ink);font-weight:500}
-.travel button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .rb-transit{display:inline-block;font-size:12px;margin-top:6px}
+
+/* ---- one-hand layout: plan on top, controls in a bottom dock ---- */
+.plan-wrap{position:relative}
+.plan-btn{position:absolute;right:8px;bottom:8px;width:44px;height:44px;display:grid;place-items:center;background:var(--paper);border:1.5px solid var(--ink);color:var(--ink);cursor:pointer;padding:0}
+.plan-btn svg,.travel-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.plan-btn:focus-visible,.dock button:focus-visible,.go:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.see-all{display:block;margin-top:4px}
+.small{font-size:11px;min-height:36px}
+.credit{margin-top:18px}
+
+.dock{position:fixed;z-index:20;left:0;right:0;bottom:0;background:var(--paper);border-top:1.5px solid var(--ink);padding:8px 12px calc(env(safe-area-inset-bottom) + 8px)}
+.dock>*{max-width:460px;margin-left:auto;margin-right:auto}
+.dock-row{display:grid;grid-template-columns:1fr 1fr 64px;gap:6px}
+.dock-row button{min-height:52px;font:500 12px "IBM Plex Mono",monospace;letter-spacing:.06em;background:transparent;color:var(--ink);border:1.5px solid var(--line);cursor:pointer}
+.dock-row button[aria-pressed=true]{border-color:var(--ink)}
+#mode-food[aria-pressed=true]{border-color:var(--food);color:var(--food)}
+.travel-btn{display:grid;place-items:center;align-content:center;gap:2px;padding:4px 0}
+.travel-btn span{font-size:9px;letter-spacing:.04em}
+.travel-btn .i-bike{display:none}
+.travel-btn.bike .i-bike{display:block}
+.travel-btn.bike .i-walk{display:none}
+.routebar{margin:0 0 8px;border:1.5px solid var(--ink);padding:8px 10px;background:var(--paper)}
+.rb-next{font-size:16px;line-height:1.35;margin-top:4px}
+.rb-bottom{display:flex;justify-content:space-between;gap:8px;margin-top:2px}
+.rb-transit{font-size:12px}
+
+.bottom-sheet{position:fixed;z-index:30;left:0;right:0;bottom:0;max-height:72vh;overflow:auto;background:var(--paper);border-top:1.5px solid var(--ink);box-shadow:0 -12px 30px #7d294422;padding:6px 16px calc(env(safe-area-inset-bottom) + 12px)}
+.bottom-sheet.tall{max-height:86vh}
+.bottom-sheet>*{max-width:460px;margin-left:auto;margin-right:auto}
+.bottom-sheet::before{content:"";display:block;width:36px;height:3px;background:var(--line);margin:4px auto 2px}
+.sheet-bar{display:flex;justify-content:space-between;align-items:center}
+.sheet-title{font-size:12px;letter-spacing:.06em}
+.bottom-sheet .card{margin-top:2px}
+.bottom-sheet .card h2{margin:14px 0 12px}
+.go{position:sticky;bottom:0;display:block;width:100%;margin-top:18px;min-height:52px;font:500 14px "IBM Plex Mono",monospace;letter-spacing:.04em;color:var(--paper);background:var(--ink);border:0;cursor:pointer}
+.bottom-sheet.tall{bottom:var(--dock-h,96px);max-height:calc(100vh - var(--dock-h,96px) - 40px);box-shadow:0 -12px 30px #7d294422}

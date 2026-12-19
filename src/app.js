@@ -23,13 +23,13 @@ const state = {
   osm: [], plan: null, note: '', busy: '', route: null, wdTries: {},
 };
 state.hungry = false; state.travel = 'walk';
-try { state.hungry = localStorage.getItem('mode') === 'food'; state.travel = localStorage.getItem('travel') === 'bike' ? 'bike' : 'walk'; state.lang = localStorage.getItem('lang') || 'en'; state.rotate = localStorage.getItem('rotate') === '1'; } catch {}
+try { state.hungry = localStorage.getItem('mode') === 'food'; state.travel = localStorage.getItem('travel') === 'bike' ? 'bike' : 'walk'; state.lang = localStorage.getItem('lang') || ((navigator.language || 'en').toLowerCase().startsWith('pt') ? 'pt' : 'en'); state.rotate = localStorage.getItem('rotate') === '1'; } catch {}
 const rotDeg = () => (state.rotate && state.heading != null ? state.heading : 0);
 
 const R = 70;
 let foodMemo = { src: null, list: [] };
 let tileStamp = 0;
-onTileLoaded(() => { tileStamp++; if (state.hungry && !$('view-list').hidden) renderAll(); });
+onTileLoaded(() => { tileStamp++; if (state.hungry && allOpen()) renderAll(); });
 const food = () => {
   const key = `${tileStamp}|${state.osm.length}`;
   if (foodMemo.src !== key) foodMemo = { src: key, list: foodPlaces([...state.osm, ...loadedTileElements()]) };
@@ -145,10 +145,10 @@ function renderAll() {
   }).join('');
 }
 
+const allOpen = () => !$('allsheet').hidden;
 function showTab(which) {
   const list = which === 'list';
-  $('view-plan').hidden = list; $('view-list').hidden = !list;
-  $('tab-plan').setAttribute('aria-selected', String(!list)); $('tab-list').setAttribute('aria-selected', String(list));
+  $('allsheet').hidden = !list;
   if (list) renderAll();
 }
 
@@ -225,19 +225,19 @@ function render() {
   $('mode-food').textContent = t('mode.food', state.lang);
   $('mode-look').setAttribute('aria-pressed', String(!state.hungry));
   $('mode-food').setAttribute('aria-pressed', String(state.hungry));
-  $('travel-walk').textContent = t('travel.walk', state.lang);
-  $('travel-bike').textContent = t('travel.bike', state.lang);
-  $('travel-walk').setAttribute('aria-pressed', String(state.travel === 'walk'));
-  $('travel-bike').setAttribute('aria-pressed', String(state.travel === 'bike'));
+  const bike = state.travel === 'bike';
+  $('travel').setAttribute('aria-pressed', String(bike));
+  $('travel').classList.toggle('bike', bike);
+  $('travel-label').textContent = t(bike ? 'travel.bikeShort' : 'travel.walkShort', state.lang);
+  $('travel').setAttribute('aria-label', t(bike ? 'travel.bikeAria' : 'travel.walkAria', state.lang));
   $('caption').textContent = t('fig', state.lang);
-  $('refresh').textContent = t('refresh', state.lang);
   $('back').textContent = t('back', state.lang);
   $('compass').textContent = t('compass', state.lang);
-  $('home').textContent = t('home', state.lang);
-  $('tab-plan').textContent = t('tab.plan', state.lang);
-  $('tab-list').textContent = t('tab.list', state.lang);
+  $('home').setAttribute('aria-label', t('home', state.lang));
+  $('see-all').textContent = t('seeAll', state.lang);
+  $('all-title').textContent = t(state.hungry ? 'allFood' : 'allTitle', state.lang);
   $('show-on-plan').textContent = t('showOnPlan', state.lang);
-  if (!$('view-list').hidden) renderAll();
+  if (allOpen()) renderAll();
   $('lang').textContent = state.lang === 'en' ? 'EN · pt' : 'PT · en';
   document.documentElement.lang = state.lang;
   $('home').hidden = !(state.mode === 'free' && state.pos);
@@ -246,9 +246,8 @@ function render() {
   if (!state.busy && state.plan && !state.plan.items.length && !status) status = t(state.hungry ? 'noFood' : 'nothing', state.lang);
   $('status').textContent = status;
   $('go').textContent = t('go', state.lang);
-  $('orient').textContent = t(state.rotate ? 'orient.on' : 'orient.off', state.lang);
-  $('orient').setAttribute('aria-pressed', String(state.rotate));
   renderRouteBar();
+  document.documentElement.style.setProperty('--dock-h', document.querySelector('.dock').offsetHeight + 'px');
   draw();
   renderList();
 }
@@ -377,25 +376,23 @@ const endDrag = (e) => {
 svg.addEventListener('pointerup', endDrag);
 svg.addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.id) { drag = null; svg.classList.remove('dragging'); rebuild(); } });
 
-$('orient').onclick = () => toggleRotate();
-const setMode = (hungry) => { state.hungry = hungry; try { localStorage.setItem('mode', hungry ? 'food' : 'look'); } catch {} rebuild(); if (!$('view-list').hidden) renderAll(); };
+const setMode = (hungry) => { state.hungry = hungry; try { localStorage.setItem('mode', hungry ? 'food' : 'look'); } catch {} rebuild(); if (allOpen()) renderAll(); };
 $('mode-look').onclick = () => setMode(false);
 const setTravel = (tr) => {
   state.travel = tr;
   try { localStorage.setItem('travel', tr); } catch {}
   if (state.view) { loadWikidata(state.view); prefetchTiles(state.view, tr === 'bike' ? 3000 : 1500); }
   render();
-  if (!$('view-list').hidden) renderAll();
+  if (allOpen()) renderAll();
 };
-$('travel-walk').onclick = () => setTravel('walk');
-$('travel-bike').onclick = () => setTravel('bike');
+$('travel').onclick = () => setTravel(state.travel === 'bike' ? 'walk' : 'bike');
 $('mode-food').onclick = () => setMode(true);
 $('home').onclick = () => { if (state.pos) setView(state.pos, 'follow'); };
 $('list').addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); });
 $('list').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); } });
 $('back').onclick = () => { $('sheet').hidden = true; };
-$('tab-plan').onclick = () => showTab('plan');
-$('tab-list').onclick = () => showTab('list');
+$('see-all').onclick = () => showTab('list');
+$('all-close').onclick = () => showTab('plan');
 $('all').addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); });
 $('all').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); } });
 $('go').onclick = () => { const p = anyPlace(cardId); if (p) startRoute(p); };
@@ -408,8 +405,7 @@ $('show-on-plan').onclick = () => {
   state.note = '';
   setView({ lat: p.lat, lon: p.lon }, 'free');
 };
-addEventListener('keydown', (e) => { if (e.key === 'Escape') $('sheet').hidden = true; });
-$('refresh').onclick = () => { if (state.pos) setView(state.pos, 'follow'); else schedule(); };
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (!$('sheet').hidden) $('sheet').hidden = true; else showTab('plan'); } });
 $('lang').onclick = () => {
   state.lang = state.lang === 'en' ? 'pt' : 'en';
   try { localStorage.setItem('lang', state.lang); } catch {}

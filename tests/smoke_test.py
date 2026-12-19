@@ -202,9 +202,9 @@ def test_roads_are_drawn_as_reference_lines(browser, url):
 
 def test_list_tab_shows_all_places_grouped_and_sorted(browser, url):
     pg = page(browser, ESTRELA); pg.goto(url); pg.wait_for_selector("#list li")
-    pg.click("#tab-list")
+    pg.click("#see-all")
     pg.wait_for_selector("#all li")
-    assert pg.is_hidden("#view-plan")
+    assert pg.is_visible("#allsheet")
     heads = pg.locator("#all h3").all_inner_texts()
     assert heads[0].startswith("HIGHLIGHTS") and heads[1].startswith("GARDENS")
     assert pg.locator("#all li").count() > 100               # the whole Lisbon pilot set
@@ -213,10 +213,10 @@ def test_list_tab_shows_all_places_grouped_and_sorted(browser, url):
 
 def test_show_on_plan_pans_to_the_place(browser, url):
     pg = page(browser, ESTRELA); pg.goto(url); pg.wait_for_selector("#list li")
-    pg.click("#tab-list"); pg.wait_for_selector("#all li")
+    pg.click("#see-all"); pg.wait_for_selector("#all li")
     pg.click("#all li[data-id='ficus-principe-real']")
     pg.wait_for_selector("#sheet .card"); pg.click("#show-on-plan")
-    pg.wait_for_selector("#view-plan", state="visible")
+    pg.wait_for_selector("#allsheet", state="hidden")
     assert pg.is_hidden("#sheet")
     v = pg.evaluate("window.app.state.view")
     assert abs(v["lat"] - 38.71675) < 1e-6 and abs(v["lon"] + 9.14911) < 1e-6
@@ -225,7 +225,7 @@ def test_show_on_plan_pans_to_the_place(browser, url):
 
 def test_list_tab_starts_with_highlights(browser, url):
     pg = page(browser, BEJA, overpass="down"); pg.goto(url); pg.wait_for_selector("#list li")
-    pg.click("#tab-list"); pg.wait_for_selector("#all section.highlights li")
+    pg.click("#see-all"); pg.wait_for_selector("#all section.highlights li")
     assert pg.locator("#all section").first.get_attribute("class") == "highlights"
     assert pg.inner_text("#all section.highlights li:first-child .nm") == "Castelo de Beja"
 
@@ -244,7 +244,7 @@ def test_take_me_there_draws_route_and_directions(browser, url):
 
 def test_list_only_shows_places_nearby(browser, url):
     pg = page(browser, BEJA, overpass="down"); pg.goto(url); pg.wait_for_selector("#list li")
-    pg.click("#tab-list"); pg.wait_for_selector("#all li")
+    pg.click("#see-all"); pg.wait_for_selector("#all li")
     assert "Jardim da Estrela" not in pg.inner_text("#all")
 
 def test_wikidata_failure_is_retried(browser, url):
@@ -265,23 +265,22 @@ def test_rotate_toggle_turns_the_plan_with_the_phone(browser, url):
     pg = page(browser, BASILICA); pg.goto(url); pg.wait_for_selector("#plan path.bld")
     pg.evaluate(HEADING_90)
     assert "rotate" not in (pg.get_attribute("#rot", "transform") or "")
-    pg.click("#orient")
-    assert pg.get_attribute("#orient", "aria-pressed") == "true"
+    pg.click("#north")
     pg.wait_for_timeout(300)
     assert pg.get_attribute("#rot", "transform") == "rotate(-90)"
     assert pg.get_attribute("#north", "transform") == "rotate(-90 68 -61)"
-    pg.click("#orient")
+    pg.click("#north")
     pg.wait_for_timeout(300)
     assert "rotate" not in (pg.get_attribute("#rot", "transform") or "")
 
-def test_tapping_the_north_arrow_toggles_too(browser, url):
+def test_rotate_choice_is_remembered(browser, url):
     pg = page(browser, BASILICA); pg.goto(url); pg.wait_for_selector("#plan path.bld")
-    pg.click("#north")
-    assert pg.get_attribute("#orient", "aria-pressed") == "true"
+    pg.click("#north"); pg.reload(); pg.wait_for_selector("#plan path.bld")
+    assert pg.evaluate("window.app.state.rotate") is True
 
 def test_drag_on_rotated_plan_moves_view_the_right_way(browser, url):
     pg = page(browser, ESTRELA); pg.goto(url); pg.wait_for_selector("#list li")
-    pg.evaluate(HEADING_90); pg.click("#orient"); pg.wait_for_timeout(300)
+    pg.evaluate(HEADING_90); pg.click("#north"); pg.wait_for_timeout(300)
     drag(pg, 0, 0.4)                                   # finger down while facing east
     v = pg.evaluate("window.app.state.view")
     # facing east, screen-up is east; a finger dragged down reveals what is ahead → view moves east
@@ -302,7 +301,7 @@ def test_hungry_mode_lists_places_to_eat(browser, url):
 def test_hungry_list_tab_groups_by_kind_and_card_links_google(browser, url):
     pg = page(browser, BASILICA); pg.goto(url); pg.wait_for_selector("#plan path.bld")
     pg.click("#mode-food"); pg.wait_for_selector("#list li.food")
-    pg.click("#tab-list"); pg.wait_for_selector("#all h3")
+    pg.click("#see-all"); pg.wait_for_selector("#all h3")
     heads = pg.locator("#all h3").all_inner_texts()
     assert heads[0].startswith("LOCAL FOOD") and heads[1].startswith("CAFÉ")
     pg.click("#all li.food >> nth=0"); pg.wait_for_selector("#sheet .card")
@@ -317,18 +316,48 @@ def test_mode_is_remembered(browser, url):
 
 def test_bike_mode_reaches_the_whole_town(browser, url):
     pg = page(browser, BEJA, overpass="down"); pg.goto(url); pg.wait_for_selector("#list li")
-    pg.click("#tab-list"); pg.wait_for_selector("#all li")
+    pg.click("#see-all"); pg.wait_for_selector("#all li")
     assert "Ermida de Santo André" not in pg.inner_text("#all")     # ~4.5 km: too far on foot
-    pg.click("#travel-bike")
-    assert pg.get_attribute("#travel-bike", "aria-pressed") == "true"
+    pg.click("#travel")
+    assert pg.get_attribute("#travel", "aria-pressed") == "true"
     pg.wait_for_selector("#all li:has-text('Ermida de Santo André')")
     assert "MIN" in pg.inner_text("#all li:has-text('Ermida de Santo André')")
 
 def test_bike_route_uses_bike_profile_and_offers_transit(browser, url):
     ROUTED.clear()
     pg = page(browser, BEJA, overpass="down"); pg.goto(url); pg.wait_for_selector("#list li")
-    pg.click("#travel-bike")
+    pg.click("#travel")
     pg.click("#list li:first-child"); pg.wait_for_selector("#sheet .card"); pg.click("#go")
     pg.wait_for_selector("#routebar", state="visible"); pg.wait_for_selector("#plan path.route")
     assert any("/routed-bike/" in u for u in ROUTED)
     assert pg.locator("#routebar a[href*='travelmode=transit']").count() == 1
+
+
+def test_one_hand_controls_sit_in_the_bottom_dock(browser, url):
+    pg = page(browser, BASILICA); pg.goto(url); pg.wait_for_selector("#plan path.bld")
+    h = pg.viewport_size["height"]
+    for sel in ["#mode-look", "#mode-food", "#travel"]:
+        box = pg.locator(sel).bounding_box()
+        assert box["y"] > h * 0.8, sel                       # within thumb reach
+        assert box["height"] >= 44, sel
+    assert pg.locator("#refresh").count() == 0
+    assert pg.locator(".tabs").count() == 0
+
+def test_card_opens_as_bottom_sheet_with_go_at_the_bottom(browser, url):
+    pg = page(browser, BASILICA); pg.goto(url); pg.wait_for_selector("#list li")
+    pg.click("#list li:first-child"); pg.wait_for_selector("#sheet .card")
+    h = pg.viewport_size["height"]
+    sheet, go = pg.locator("#sheet").bounding_box(), pg.locator("#go").bounding_box()
+    assert sheet["y"] > h * 0.2                               # does not cover the whole screen
+    assert go["y"] + go["height"] > h * 0.85                  # big button where the thumb is
+
+def test_route_directions_show_in_the_dock(browser, url):
+    pg = page(browser, BEJA, overpass="down"); pg.goto(url); pg.wait_for_selector("#list li")
+    pg.click("#list li:first-child"); pg.wait_for_selector("#sheet .card"); pg.click("#go")
+    pg.wait_for_selector("#routebar", state="visible")
+    assert pg.locator("#routebar").bounding_box()["y"] > pg.viewport_size["height"] * 0.6
+
+def test_no_emoji_icons(browser, url):
+    import re
+    pg = page(browser, BASILICA); pg.goto(url); pg.wait_for_selector("#plan path.bld")
+    assert not re.search("[\U0001F300-\U0001FAFF]", pg.inner_text("body"))

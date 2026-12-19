@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f8eeee">
 <title>Lisboa field guide</title>
-<meta name="claude:search" content="A phone field guide to Lisbon's buildings, gardens and notable trees in Estrela, Lapa and Príncipe Real. A hand-drawn style plan of the street around you with numbered buildings, gardens and trees, and a list to tap for a label card with sources from the city's open data. Like a technical drawing, a field notebook or a city pokedex.">
-<meta name="description" content="A plan of the street around you in Lisbon: buildings, gardens and notable trees.">
+<meta name="claude:search" content="A one-hand phone field guide drawn like a technical plan: the street around you with numbered buildings, gardens, notable trees or places to eat, a list to tap for a label card, and walking or cycling directions. Like a field notebook, a city pokedex or a minimal line-drawn map.">
+<meta name="description" content="A line-drawn plan of the street around you: heritage, gardens, trees and local food, with directions.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="src/style.css">
@@ -18,54 +18,54 @@
     <span id="acc"></span>
   </header>
 
-  <div class="modes">
-    <button id="mode-look" aria-pressed="true">LOOKING AROUND</button>
-    <button id="mode-food" aria-pressed="false">I'M HUNGRY</button>
-  </div>
-  <div class="travel">
-    <button id="travel-walk" aria-pressed="true">ON FOOT</button>
-    <button id="travel-bike" aria-pressed="false">BIKE / TRANSPORT</button>
-  </div>
-  <nav class="tabs" role="tablist">
-    <button id="tab-plan" role="tab" aria-selected="true">PLAN</button>
-    <button id="tab-list" role="tab" aria-selected="false">LIST</button>
-  </nav>
-
-  <div id="view-plan">
-  <div id="routebar" class="routebar" hidden aria-live="polite">
-    <div class="rb-top"><span id="rb-target"></span><button id="route-end" class="link">✕ end</button></div>
-    <div id="rb-next" class="rb-next"></div>
-    <div id="rb-meta" class="rb-meta"></div>
-    <a id="rb-transit" class="rb-transit" target="_blank" rel="noopener" hidden>public transport in Google Maps ↗</a>
-  </div>
   <figure class="fig">
-    <svg id="plan" viewBox="-75 -75 150 150" role="img" aria-label="Plan of the street around you"></svg>
+    <div class="plan-wrap">
+      <svg id="plan" viewBox="-75 -75 150 150" role="img" aria-label="Plan of the street around you"></svg>
+      <button id="home" class="plan-btn" hidden aria-label="Back to where I am">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+      </button>
+    </div>
     <figcaption id="caption">fig. 1 — tap the one you're looking at.</figcaption>
   </figure>
 
   <p id="status" class="status" aria-live="polite"></p>
+  <button id="compass" class="link small" hidden>enable compass</button>
   <ol id="list" class="list"></ol>
-  </div>
+  <button id="see-all" class="link see-all">see all ↓</button>
 
-  <div id="view-list" hidden>
-    <p id="all-note" class="status"></p>
-    <div id="all"></div>
-  </div>
-
-  <footer class="foot">
-    <button id="home" class="link" hidden>◎ where I am</button>
-    <button id="refresh" class="link">refresh</button>
-    <button id="orient" class="link" aria-pressed="false">↻ rotate</button>
-    <button id="compass" class="link" hidden>enable compass</button>
-    <button id="lang" class="link">EN · pt</button>
-  </footer>
-  <p class="credit">Data: <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a> · <a href="https://dados.cm-lisboa.pt" target="_blank" rel="noopener">CML open data</a> (Lisbon) · plan © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> via <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a></p>
+  <p class="credit">
+    <button id="lang" class="link small">EN · pt</button><br>
+    Data: <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a> · <a href="https://dados.cm-lisboa.pt" target="_blank" rel="noopener">CML open data</a> (Lisbon) · plan © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> via <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>
+  </p>
 </main>
 
-<section id="sheet" class="card-sheet" hidden aria-modal="true" role="dialog">
-  <div class="sheet-bar"><button id="back" class="link">← back</button><button id="show-on-plan" class="link">show on plan</button></div>
-  <button id="go" class="go">take me there →</button>
+<nav class="dock" aria-label="Modes">
+  <div id="routebar" class="routebar" hidden aria-live="polite">
+    <div class="rb-top"><span id="rb-target"></span><button id="route-end" class="link">✕ end</button></div>
+    <div id="rb-next" class="rb-next"></div>
+    <div class="rb-bottom"><span id="rb-meta" class="rb-meta"></span><a id="rb-transit" class="rb-transit" target="_blank" rel="noopener" hidden>public transport ↗</a></div>
+  </div>
+  <div class="dock-row">
+    <button id="mode-look" aria-pressed="true">LOOKING AROUND</button>
+    <button id="mode-food" aria-pressed="false">I'M HUNGRY</button>
+    <button id="travel" class="travel-btn" aria-pressed="false" aria-label="On foot — tap for bike or transport">
+      <svg class="i-walk" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4" r="1.8"/><path d="M13 7l-2.5 6l3 3l-1 6M10.5 13l-3 1M12.5 9l3.5 3M10.5 13l-2 8"/></svg>
+      <svg class="i-bike" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="16" r="4"/><circle cx="18.5" cy="16" r="4"/><path d="M5.5 16l4-7h6l3 7M9.5 9l3 7h-7M15 6h2.5"/></svg>
+      <span id="travel-label">ON FOOT</span>
+    </button>
+  </div>
+</nav>
+
+<section id="allsheet" class="bottom-sheet tall" hidden role="dialog" aria-modal="true" aria-labelledby="all-title">
+  <div class="sheet-bar"><span id="all-title" class="sheet-title">ALL NEARBY</span><button id="all-close" class="link">✕</button></div>
+  <p id="all-note" class="status"></p>
+  <div id="all"></div>
+</section>
+
+<section id="sheet" class="bottom-sheet" hidden role="dialog" aria-modal="true">
+  <div class="sheet-bar"><button id="show-on-plan" class="link">show on plan</button><button id="back" class="link">✕</button></div>
   <div id="sheet-body"></div>
+  <button id="go" class="go">take me there →</button>
 </section>
 
 <script type="module" src="src/app.js"></script>
