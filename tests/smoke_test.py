@@ -317,7 +317,9 @@ def test_hungry_list_tab_groups_by_kind_and_card_links_google(browser, url):
     pg.click("#mode-food"); pg.wait_for_selector("#list li.food")
     pg.click("#see-all"); pg.wait_for_selector("#all h3")
     heads = pg.locator("#all h3").all_inner_texts()
-    assert heads[0].startswith("★ LOCAL PICKS") and heads[1].startswith("LOCAL FOOD")
+    assert heads[0].startswith("★ LOCAL PICKS")
+    # "Tasca do Largo" sits 15 m from the Basílica (a national monument): the automatic guess drops it to plain RESTAURANT
+    assert heads[1].startswith("RESTAURANT")
     pg.click("#all li.food >> nth=0"); pg.wait_for_selector("#sheet .card")
     assert pg.locator("#sheet a[href*='google.com/maps/search']").count() == 1
     assert pg.is_visible("#go")
@@ -534,3 +536,27 @@ def test_opens_at_the_last_known_spot_while_gps_warms_up(browser, url):
     pg.add_init_script("navigator.geolocation.watchPosition = () => 1; localStorage.setItem('lastPos', JSON.stringify({lat: 38.0151, lon: -7.8632}))")
     pg.goto(url)
     pg.wait_for_selector("#list li:has-text('Castelo de Beja')", timeout=4000)
+
+BOLOGNA = {"latitude": 44.4949, "longitude": 11.3426}
+
+def test_new_city_offers_to_ask_for_gems(browser, url):
+    pg = page(browser, BOLOGNA, overpass="down")
+    pg.unroute("**/nominatim.openstreetmap.org/**")
+    pg.route("**/nominatim.openstreetmap.org/**", lambda r: r.fulfill(status=200, content_type="application/json",
+        body=json.dumps({"address": {"country_code": "it", "city": "Bologna", "ISO3166-2-lvl4": "IT-45"}})))
+    pg.add_init_script("localStorage.setItem('lang','pt')")
+    pg.goto(url); pg.click("#mode-food")
+    pg.wait_for_selector("#ask-gems:not([hidden])")
+    assert "Bologna" in pg.inner_text("#ask-gems")
+    href = pg.get_attribute("#ask-gems", "href")
+    assert href.startswith("https://github.com/JPF20/around.me/issues/new") and "Gemas%3A+Bologna" in href
+    pg.click("#mode-look")
+    assert pg.is_hidden("#ask-gems")
+
+def test_cities_with_picks_do_not_ask(browser, url):
+    pg = page(browser, {"latitude": 38.0151, "longitude": -7.8632})
+    pg.unroute("**/nominatim.openstreetmap.org/**")
+    pg.route("**/nominatim.openstreetmap.org/**", lambda r: r.fulfill(status=200, content_type="application/json",
+        body=json.dumps({"address": {"country_code": "pt", "city": "Beja", "ISO3166-2-lvl4": "PT-02"}})))
+    pg.goto(url); pg.click("#mode-food"); pg.wait_for_timeout(1500)
+    assert pg.is_hidden("#ask-gems")

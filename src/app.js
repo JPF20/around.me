@@ -11,7 +11,7 @@ import { cardModel, renderCard } from './card.js';
 import { foodPlaces, FOOD_KINDS } from './food.js';
 import { placeInfo } from './wiki.js';
 import { dishRegion, dishRegionFor, dishesFor, findDish, mapsSearch, REGIONS } from './dishes.js';
-import { applyPicks } from './picks.js';
+import { applyPicks, askGemsUrl, cityOf } from './picks.js';
 import { t } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -37,9 +37,10 @@ let tileStamp = 0;
 onTileLoaded(() => { tileStamp++; if (state.hungry && allOpen()) renderAll(); });
 const food = () => {
   const at = state.view || ESTRELA;
-  const key = `${tileStamp}|${state.osm.length}|${at.lat.toFixed(1)},${at.lon.toFixed(1)}`;
+  const key = `${tileStamp}|${state.osm.length}|${at.lat.toFixed(1)},${at.lon.toFixed(1)}|${state.place?.cc}|${state.wd.size}`;
   if (foodMemo.src !== key) {
-    const { places, unplaced } = applyPicks(foodPlaces([...state.osm, ...loadedTileElements()]), at);
+    const sights = highlights(heritage(), at, { maxM: 2000 });
+    const { places, unplaced } = applyPicks(foodPlaces([...state.osm, ...loadedTileElements()], { cc: state.place?.cc, sights }), at);
     foodMemo = { src: key, list: places, unplaced };
   }
   return foodMemo.list;
@@ -202,6 +203,11 @@ function openCard(id) {
     box.innerHTML = `<p><b>★ ${esc(t('kind.picksShort', state.lang))}</b> — ${esc(place.pick.note[state.lang] || place.pick.note.en)}</p><p class="src">${place.pick.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)} ↗</a>`).join(' · ')}</p>`;
     card.querySelector('h2').after(box);
   }
+  if (!place.pick && place.local && place.guess?.why.length) {
+    const why = place.guess.why.filter((w) => w !== 'tourist' && w !== 'bait').map((w) => t('why.' + w, state.lang)).join(' · ');
+    const p = document.createElement('p'); p.className = 'note'; p.textContent = `${t('guess', state.lang)} ${why}.`;
+    $('sheet-body').querySelector('h2').after(p);
+  }
   if (place.type !== 'food') fillWiki(place, id);
   $('sheet').hidden = false;
   $('back').focus();
@@ -286,7 +292,7 @@ function lookUpRegion(o) {
   regionAsk = { lat: o.lat, lon: o.lon };
   regionAt(o).then((p) => {
     if (!p) return;
-    state.place = p; renderDishes();
+    state.place = p; render();
     if (!dishRegionFor(o, p)) autoDishes(p.cc).then((k) => { if (k) renderDishes(); });
   }).catch(() => setTimeout(() => { regionAsk = null; }, 30000));
 }
@@ -341,6 +347,9 @@ function render() {
   $('go').textContent = t('go', state.lang);
   renderRouteBar();
   renderDishes();
+  const ask = $('ask-gems'), at = state.view;
+  ask.hidden = !(state.hungry && at && state.place?.city && !cityOf(at));
+  if (!ask.hidden) { ask.textContent = t('askGems', state.lang).replace('{city}', state.place.city); ask.href = askGemsUrl(state.place, at); }
   document.documentElement.style.setProperty('--dock-h', document.querySelector('.dock').offsetHeight + 'px');
   draw();
   renderList();

@@ -85,3 +85,14 @@ export function applyPicks(food, at) {
   }));
   return { places, unplaced };
 }
+
+/** A filled-in request for gems in a city nobody has researched yet (a GitHub issue on the app's repo). */
+export function askGemsUrl(place, at) {
+  const ll = `${at.lat.toFixed(4)}, ${at.lon.toFixed(4)}`;
+  const q = new URLSearchParams({
+    title: `Gemas: ${place.city} (${place.cc})`,
+    labels: 'gemas',
+    body: `Pedido da app Around me.\n\nCidade: ${place.city}\nPaís: ${place.cc}\nLocal: ${ll}\nhttps://jpf20.github.io/around.me/?at=${ll.replace(' ', '')}`,
+  });
+  return `https://github.com/JPF20/around.me/issues/new?${q}`;
+}

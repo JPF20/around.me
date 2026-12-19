@@ -148,3 +148,5 @@ figcaption{font-size:12px;margin-top:8px}
 .pick .src{margin-top:6px;font-size:11px}
 #all section.picks h3{color:var(--food);border-color:var(--food);background:#f6e6da;padding:6px 4px}
 .card .note{font-size:11px;color:var(--ink2);margin:.3em 0 0;font-style:italic}
+.ask-gems{display:block;margin-top:.6em}
+.card .note{font-size:12px;color:var(--ink2);margin:.3em 0 0;font-style:italic}

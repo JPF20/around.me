@@ -1,7 +1,7 @@
 // Keeps the app itself on the phone so it opens with weak or no signal.
 // App files: network first (updates arrive at once), cache as fallback.
 // Requests to other sites (map tiles, data services) are left alone: Safari can break them through a worker.
-const APP = 'app-v5';
+const APP = 'app-v6';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'src/style.css', 'src/app.js', 'src/autodishes.js', 'src/card.js',
   'src/dishes.js', 'src/dishes_world.js', 'src/food.js', 'src/geo.js', 'src/i18n.js', 'src/osm.js', 'src/picks.js', 'src/plan.js',
   'src/regions.js', 'src/route.js', 'src/tiles.js', 'src/wiki.js', 'src/wikidata.js', 'data/places.json', 'icons/icon-192.png'];
