@@ -1,0 +1,22 @@
+// UI strings, EN first. t() falls back to EN, then to the key itself.
+const S = {
+  en: {
+    'type.building': 'BUILDING', 'type.garden': 'GARDEN', 'type.tree': 'NOTABLE TREE',
+    'f.author': 'Architect', 'f.designer': 'Design', 'f.style': 'Style', 'f.status': 'Status',
+    'f.area': 'Area', 'f.kind': 'Type', 'f.species': 'Species', 'f.crown': 'Crown',
+    'source': 'source', 'unverified': 'unverified',
+    'nothing': 'Nothing mapped here yet.', 'pilot': 'Pilot area: Estrela · Lapa · Príncipe Real',
+    'noLocation': 'Location is off. Tap the map to explore.', 'compass': 'Enable compass',
+    'filter.all': 'All', 'filter.building': 'Buildings', 'filter.garden': 'Gardens', 'filter.tree': 'Trees',
+  },
+  pt: {
+    'type.building': 'EDIFÍCIO', 'type.garden': 'JARDIM', 'type.tree': 'ÁRVORE NOTÁVEL',
+    'f.author': 'Arquiteto', 'f.designer': 'Projeto', 'f.style': 'Estilo', 'f.status': 'Classificação',
+    'f.area': 'Área', 'f.kind': 'Tipo', 'f.species': 'Espécie', 'f.crown': 'Copa',
+    'source': 'fonte', 'unverified': 'por verificar',
+    'nothing': 'Ainda nada mapeado aqui.', 'pilot': 'Zona piloto: Estrela · Lapa · Príncipe Real',
+    'noLocation': 'Localização desligada. Toca no mapa para explorar.', 'compass': 'Ativar bússola',
+    'filter.all': 'Tudo', 'filter.building': 'Edifícios', 'filter.garden': 'Jardins', 'filter.tree': 'Árvores',
+  },
+};
+export const t = (key, lang = 'en') => S[lang]?.[key] ?? S.en[key] ?? key;
