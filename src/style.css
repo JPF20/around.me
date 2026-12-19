@@ -57,3 +57,20 @@ figcaption{font-size:12px;margin-top:8px}
 .unv{font-size:11px;color:#a05a00;margin:12px 0 0}
 .card .foot{border-top:1px solid var(--line);margin-top:18px;padding-top:8px;font-size:11px;display:block}
 .card-sheet>#back{width:100%;text-align:left}
+#plan{cursor:grab;touch-action:none}
+#plan.dragging{cursor:grabbing}
+#plan .road{fill:none;stroke:var(--line);stroke-width:.35;stroke-linecap:round;stroke-linejoin:round}
+#plan .road.major{stroke-width:.7}
+#plan .road.path{stroke-dasharray:1 1}
+#home{font-weight:500}
+.tabs{display:flex;gap:0;margin-top:12px;border:1.5px solid var(--ink)}
+.tabs button{flex:1;font:500 12px "IBM Plex Mono",monospace;letter-spacing:.08em;min-height:40px;background:transparent;color:var(--ink);border:0;cursor:pointer}
+.tabs button+button{border-left:1.5px solid var(--ink)}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--paper)}
+.tabs button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#all section{margin-top:18px}
+#all h3{font:500 12px "IBM Plex Mono",monospace;letter-spacing:.06em;margin:0;padding-bottom:6px;border-bottom:1.5px solid var(--ink);display:flex;justify-content:space-between}
+#all section.garden h3,#all section.tree h3{color:var(--green);border-color:var(--green)}
+#all .list li{grid-template-columns:minmax(0,1fr) auto}
+.sheet-bar{display:flex;justify-content:space-between}
+.card-sheet>.sheet-bar #back{width:auto}

@@ -13,6 +13,7 @@ def sq(lat, lon, d=0.00012):
 FIXTURE = {"elements": [
     {"type": "way", "id": 1, "tags": {"building": "church"}, "geometry": sq(38.71317, -9.16060)},
     {"type": "way", "id": 2, "tags": {"building": "yes"}, "geometry": sq(38.71270, -9.16110, 0.00006)},
+    {"type": "way", "id": 4, "tags": {"road": "secondary"}, "geometry": [{"lat": 38.7128, "lon": -9.1615}, {"lat": 38.7140, "lon": -9.1590}]},
     {"type": "way", "id": 3, "tags": {"highway": "secondary", "name": "Calçada da Estrela"},
      "geometry": [{"lat": 38.7128, "lon": -9.1615}, {"lat": 38.7140, "lon": -9.1590}]},
 ]}
@@ -138,14 +139,6 @@ def test_no_console_errors_and_no_undefined(browser, url):
     assert errs == []
     assert "undefined" not in pg.inner_text("body")
 
-def test_tapping_garden_fill_moves_the_plan(browser, url):
-    pg = page(browser, ESTRELA); pg.goto(url); pg.wait_for_selector("#plan path.gdn")
-    box = pg.locator("#plan").bounding_box()
-    pg.mouse.click(box["x"] + box["width"] * 0.2, box["y"] + box["height"] * 0.8)
-    pg.wait_for_selector("#status:has-text('Showing the spot you tapped')")
-    assert pg.is_hidden("#sheet")
-
-
 def test_beja_lists_heritage_from_wikidata(browser, url):
     pg = page(browser, BEJA, overpass="down"); pg.goto(url)
     assert first_name(pg) == "Castelo de Beja"
@@ -157,3 +150,59 @@ def test_beja_lists_heritage_from_wikidata(browser, url):
 def test_at_link_opens_that_spot(browser, url):
     pg = page(browser, ESTRELA, overpass="down"); pg.goto(url + "?at=38.0151,-7.8632")
     assert first_name(pg) == "Castelo de Beja"
+
+
+def drag(pg, dx_frac, dy_frac):
+    box = pg.locator("#plan").bounding_box()
+    cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    pg.mouse.move(cx, cy); pg.mouse.down()
+    pg.mouse.move(cx + box["width"] * dx_frac / 2, cy + box["height"] * dy_frac / 2, steps=6)
+    pg.mouse.move(cx + box["width"] * dx_frac, cy + box["height"] * dy_frac, steps=6)
+    pg.mouse.up()
+
+def test_drag_pans_the_view_and_home_returns(browser, url):
+    pg = page(browser, ESTRELA); pg.goto(url); pg.wait_for_selector("#list li")
+    assert pg.is_hidden("#home")
+    drag(pg, 0.4, 0)
+    pg.wait_for_selector("#home", state="visible")
+    v = pg.evaluate("window.app.state.view")
+    assert v["lon"] < ESTRELA["longitude"] - 0.0002          # dragged east → looking west
+    assert pg.is_hidden("#sheet")                              # a drag is not a tap
+    pg.click("#home")
+    pg.wait_for_selector("#home", state="hidden")
+    v = pg.evaluate("window.app.state.view")
+    assert abs(v["lon"] - ESTRELA["longitude"]) < 1e-6
+
+def test_gps_updates_do_not_yank_a_panned_view(browser, url):
+    pg = page(browser, ESTRELA); pg.goto(url); pg.wait_for_selector("#list li")
+    drag(pg, 0, 0.4)
+    v1 = pg.evaluate("window.app.state.view")
+    pg.context.set_geolocation({"latitude": 38.7149, "longitude": -9.1593})
+    pg.wait_for_timeout(1200)
+    assert pg.evaluate("window.app.state.view") == v1
+
+def test_roads_are_drawn_as_reference_lines(browser, url):
+    pg = page(browser, BASILICA); pg.goto(url)
+    pg.wait_for_selector("#plan path.road")
+
+def test_list_tab_shows_all_places_grouped_and_sorted(browser, url):
+    pg = page(browser, ESTRELA); pg.goto(url); pg.wait_for_selector("#list li")
+    pg.click("#tab-list")
+    pg.wait_for_selector("#all li")
+    assert pg.is_hidden("#view-plan")
+    heads = pg.locator("#all h3").all_inner_texts()
+    assert heads[0].startswith("BUILDINGS") or heads[0].startswith("GARDENS")
+    assert pg.locator("#all li").count() > 100               # the whole Lisbon pilot set
+    first_garden = pg.locator("#all section.garden li .nm").first.inner_text()
+    assert first_garden == "Jardim da Estrela"               # nearest garden first
+
+def test_show_on_plan_pans_to_the_place(browser, url):
+    pg = page(browser, ESTRELA); pg.goto(url); pg.wait_for_selector("#list li")
+    pg.click("#tab-list"); pg.wait_for_selector("#all li")
+    pg.click("#all li[data-id='ficus-principe-real']")
+    pg.wait_for_selector("#sheet .card"); pg.click("#show-on-plan")
+    pg.wait_for_selector("#view-plan", state="visible")
+    assert pg.is_hidden("#sheet")
+    v = pg.evaluate("window.app.state.view")
+    assert abs(v["lat"] - 38.71675) < 1e-6 and abs(v["lon"] + 9.14911) < 1e-6
+    pg.wait_for_selector("#home", state="visible")

@@ -1,7 +1,7 @@
 // Building outlines and street axes around a point. Primary source: the city's
 // own map server (CML "Edificado e Vias") inside Lisbon; elsewhere, or if that fails,
 // OpenFreeMap vector tiles; last resort, OpenStreetMap Overpass.
-import { fetchTileElements } from './tiles.js';
+import { fetchTileElements, bboxOf } from './tiles.js';
 const CML = 'https://services.arcgis.com/1dSrzEWVQn5kHHyK/arcgis/rest/services/Edificado_e_Vias/FeatureServer/';
 const OVERPASS = 'https://overpass-api.de/api/interpreter';
 const cache = new Map();
@@ -50,15 +50,19 @@ async function fromOverpass(o, r) {
   return j.elements ?? [];
 }
 
+const fn_isTiles = (els) => els.length && String(els[0].id).match(/^(building|transportation_name|park|road)-/);
+
 export async function fetchOSM(o, r = 110, { lisbon = true } = {}) {
   const key = `${o.lat.toFixed(4)},${o.lon.toFixed(4)}`;
   if (cache.has(key)) return cache.get(key);
-  const tries = [...(lisbon ? [fromCity] : []), fetchTileElements, fromOverpass];
+  const tries = [fetchTileElements, ...(lisbon ? [fromCity] : []), fromOverpass];
   let els, err;
   for (const fn of tries) {
     try { els = await fn(o, r); break; } catch (e) { err = e; }
   }
   if (!els) throw err;
+  for (const e of els) if (!e.bbox && e.geometry) e.bbox = bboxOf(e.geometry);
+  if (fn_isTiles(els)) return els; // tiles are cached per tile, not per spot
   cache.set(key, els);
   return els;
 }

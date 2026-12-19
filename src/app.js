@@ -1,7 +1,8 @@
-// UI: a drawn plan of the street around you + numbered list + label card.
-import { pickInFront } from './geo.js';
-import { buildPlan, toLatLon } from './plan.js';
+// UI: a drawn plan you can drag around + numbered list + label card.
+import { pickInFront, distanceM } from './geo.js';
+import { buildPlan, toLatLon, withinBox } from './plan.js';
 import { fetchOSM } from './osm.js';
+import { prefetchTiles } from './tiles.js';
 import { fetchWikidataPlaces } from './wikidata.js';
 import { cardModel, renderCard } from './card.js';
 import { t } from './i18n.js';
@@ -13,44 +14,53 @@ const inZone = (p) => p.lat >= BBOX[0] - 0.002 && p.lat <= BBOX[1] + 0.002 && p.
 const inLisbonCity = (p) => p.lat >= 38.69 && p.lat <= 38.80 && p.lon >= -9.24 && p.lon <= -9.08;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-const state = { places: [], lisbon: [], wd: [], wdFor: null, busy: '', lang: 'en', pos: null, acc: null, heading: null, origin: null, mode: 'gps',
-  gps: 'waiting', osm: [], osmFor: null, plan: null, note: '' };
+const state = {
+  lisbon: [], wd: new Map(), wdCells: new Set(), lang: 'en',
+  pos: null, acc: null, heading: null,
+  view: null, mode: 'follow', // 'follow' keeps the view on you; 'free' after a drag or a pinned link
+  osm: [], plan: null, note: '', busy: '',
+};
 try { state.lang = localStorage.getItem('lang') || 'en'; } catch {}
 
-// ---- drawing
 const R = 70;
-const pathD = (pts) => 'M' + pts.map(([x, y]) => `${x.toFixed(1)} ${(-y).toFixed(1)}`).join('L') + 'Z';
-const lineD = (pts) => 'M' + pts.map(([x, y]) => `${x.toFixed(1)} ${(-y).toFixed(1)}`).join('L');
+const places = () => [...state.lisbon, ...state.wd.values()];
+
+// ---- drawing
+const P = (x, y) => `${x.toFixed(1)} ${(-y).toFixed(1)}`;
+const pathD = (pts) => 'M' + pts.map(([x, y]) => P(x, y)).join('L') + 'Z';
+const lineD = (pts) => 'M' + pts.map(([x, y]) => P(x, y)).join('L');
+const MAJOR = new Set(['motorway', 'trunk', 'primary', 'secondary']);
 
 function draw() {
-  const p = state.plan;
-  const svg = $('plan');
+  const p = state.plan, svg = $('plan');
   if (!p) { svg.innerHTML = ''; return; }
   const front = frontItem();
-  const acc = Math.max(6, Math.min(30, state.mode === 'gps' && state.acc ? state.acc : 8));
-  const bits = [];
-  bits.push(`<defs><pattern id="dots" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".35" fill="#3f6b4a" opacity=".55"/></pattern>
-<clipPath id="clip"><rect x="-75" y="-75" width="150" height="150"/></clipPath></defs><g clip-path="url(#clip)">`);
+  const bits = [`<defs><pattern id="dots" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".35" fill="#3f6b4a" opacity=".55"/></pattern>
+<clipPath id="clip"><rect x="-75" y="-75" width="150" height="150"/></clipPath></defs><g clip-path="url(#clip)"><g id="pan">`];
+  for (const r of p.roads) bits.push(`<path class="road${MAJOR.has(r.cls) ? ' major' : ''}${r.cls === 'path' ? ' path' : ''}" d="${lineD(r.pts)}"/>`);
   for (const g of p.gardens) bits.push(`<path class="gdn" d="${pathD(g.pts)}"/>`);
   for (const b of p.buildings) bits.push(`<path class="bld${b.placeId ? ' on' : ''}"${b.placeId ? ` data-id="${esc(b.placeId)}"` : ''} d="${pathD(b.pts)}"/>`);
   for (const s of p.streets) {
     if (!s.label) continue;
     const { x, y, angle } = s.label;
-    bits.push(`<text class="sname" transform="translate(${x.toFixed(1)} ${(-y).toFixed(1)}) rotate(${(-angle).toFixed(1)})" text-anchor="middle" dominant-baseline="central">${esc(s.name)}</text>`);
+    bits.push(`<text class="sname" transform="translate(${P(x, y)}) rotate(${(-angle).toFixed(1)})" text-anchor="middle" dominant-baseline="central">${esc(s.name)}</text>`);
   }
   for (const tr of p.trees) bits.push(`<g class="tree"><circle cx="${tr.x.toFixed(1)}" cy="${(-tr.y).toFixed(1)}" r="3.2"/><path d="M${(tr.x - 1.4).toFixed(1)} ${(-tr.y).toFixed(1)}h2.8M${tr.x.toFixed(1)} ${(-tr.y - 1.4).toFixed(1)}v2.8"/></g>`);
-  if (state.heading != null && state.mode === 'gps') {
-    const a = ((state.heading - 90) * Math.PI) / 180, w = (30 * Math.PI) / 180, L = 40;
-    const pt = (ang) => `${(Math.cos(ang) * L).toFixed(1)} ${(Math.sin(ang) * L).toFixed(1)}`;
-    bits.push(`<path class="facing" d="M0 0L${pt(a - w)}A${L} ${L} 0 0 1 ${pt(a + w)}Z"/>`);
+  if (p.me) {
+    const { x, y } = p.me;
+    if (state.heading != null) {
+      const a = ((state.heading - 90) * Math.PI) / 180, w = (30 * Math.PI) / 180, L = 40;
+      const pt = (ang) => `${(x + Math.cos(ang) * L).toFixed(1)} ${(-y + Math.sin(ang) * L).toFixed(1)}`;
+      bits.push(`<path class="facing" d="M${P(x, y)}L${pt(a - w)}A${L} ${L} 0 0 1 ${pt(a + w)}Z"/>`);
+    }
+    const acc = Math.max(6, Math.min(30, state.acc || 8));
+    bits.push(`<circle class="me-ring" cx="${x.toFixed(1)}" cy="${(-y).toFixed(1)}" r="${acc}"/><circle class="me" cx="${x.toFixed(1)}" cy="${(-y).toFixed(1)}" r="1.3"/>`);
   }
-  bits.push(`<circle class="me-ring" r="${acc}"/><circle class="me" r="1.3"/>`);
   for (const it of p.items) {
     const g = it.place.type !== 'building' ? ' g' : '';
     bits.push(`<g class="num${g}" data-id="${esc(it.place.id)}"><circle cx="${it.x.toFixed(1)}" cy="${(-it.y).toFixed(1)}" r="${front && front.place.id === it.place.id ? 3.6 : 3}"/><text x="${it.x.toFixed(1)}" y="${(-it.y).toFixed(1)}">${it.n}</text></g>`);
   }
-  bits.push('</g>');
-  // north arrow + scale bar
+  bits.push('</g></g>');
   bits.push(`<g class="meta"><text x="68" y="-66" text-anchor="middle">N</text><path class="scale" d="M68 -64v6M66.3 -61.5l1.7-2.5l1.7 2.5"/></g>`);
   bits.push(`<g><path class="scale" d="M-68 68h10M-68 66.8v2.4M-58 66.8v2.4"/><text class="meta" x="-68" y="64.5">10 M</text></g>`);
   svg.innerHTML = bits.join('');
@@ -59,8 +69,8 @@ function draw() {
 // ---- list + card
 function frontItem() {
   const p = state.plan;
-  if (!p || !p.items.length || state.mode !== 'gps' || state.heading == null) return null;
-  const pick = pickInFront(state.origin, state.heading, p.items.map((i) => i.place), { maxM: R });
+  if (!p || !p.items.length || state.mode !== 'follow' || state.heading == null || !state.pos) return null;
+  const pick = pickInFront(state.pos, state.heading, p.items.map((i) => i.place), { maxM: R });
   return p.items.find((i) => i.place.id === pick?.id) ?? null;
 }
 
@@ -74,9 +84,33 @@ function renderList() {
   }).join('');
 }
 
+const fmtDist = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} M` : `${(m / 1000).toFixed(1)} KM`);
+
+function renderAll() {
+  const from = state.pos || state.view;
+  if (!from) return;
+  const all = places().map((p) => ({ p, d: distanceM(from, p) })).sort((a, b) => a.d - b.d);
+  $('all-note').textContent = t('allNote', state.lang);
+  $('all').innerHTML = ['garden', 'tree', 'building'].map((type) => {
+    const rows = all.filter((x) => x.p.type === type);
+    if (!rows.length) return '';
+    return `<section class="${type}"><h3>${esc(t('group.' + type, state.lang))} <span>${rows.length}</span></h3><ol class="list">${rows.map(({ p, d }) =>
+      `<li tabindex="0" class="${type}" data-id="${esc(p.id)}"><span class="nm">${esc(cardModel(p, state.lang).title)}</span><span class="yr">${p.year ? esc(p.year) + ' · ' : ''}${fmtDist(d)}</span></li>`).join('')}</ol></section>`;
+  }).join('');
+}
+
+function showTab(which) {
+  const list = which === 'list';
+  $('view-plan').hidden = list; $('view-list').hidden = !list;
+  $('tab-plan').setAttribute('aria-selected', String(!list)); $('tab-list').setAttribute('aria-selected', String(list));
+  if (list) renderAll();
+}
+
+let cardId = null;
 function openCard(id) {
-  const place = [...state.lisbon, ...state.wd].find((p) => p.id === id);
+  const place = places().find((p) => p.id === id);
   if (!place) return;
+  cardId = id;
   $('sheet-body').innerHTML = renderCard(cardModel(place, state.lang), state.lang);
   $('sheet').hidden = false;
   $('back').focus();
@@ -88,11 +122,17 @@ function render() {
   $('refresh').textContent = t('refresh', state.lang);
   $('back').textContent = t('back', state.lang);
   $('compass').textContent = t('compass', state.lang);
+  $('home').textContent = t('home', state.lang);
+  $('tab-plan').textContent = t('tab.plan', state.lang);
+  $('tab-list').textContent = t('tab.list', state.lang);
+  $('show-on-plan').textContent = t('showOnPlan', state.lang);
+  if (!$('view-list').hidden) renderAll();
   $('lang').textContent = state.lang === 'en' ? 'EN · pt' : 'PT · en';
   document.documentElement.lang = state.lang;
-  $('acc').textContent = state.mode === 'gps' && state.acc ? `±${Math.round(state.acc)} M` : '';
+  $('home').hidden = !(state.mode === 'free' && state.pos);
+  $('acc').textContent = state.mode === 'follow' && state.acc ? `±${Math.round(state.acc)} M` : '';
   let status = state.busy || state.note;
-  if (!state.busy && state.plan && !state.plan.items.length) status = t('nothing', state.lang);
+  if (!state.busy && state.plan && !state.plan.items.length && !status) status = t('nothing', state.lang);
   $('status').textContent = status;
   draw();
   renderList();
@@ -100,62 +140,61 @@ function render() {
 
 // ---- data flow
 function rebuild() {
-  if (!state.origin) return;
-  state.places = inZone(state.origin) ? state.lisbon : state.wd;
-  state.plan = buildPlan(state.origin, state.osm, state.places, { radius: R });
+  if (!state.view) return;
+  const near = withinBox(state.osm, state.view, R * 1.6);
+  state.plan = buildPlan(state.view, near, places(), { radius: R, me: state.pos });
   render();
 }
 
-async function loadWikidata() {
-  const o = state.origin;
-  if (!o || inZone(o)) return;
-  const key = `${o.lat.toFixed(2)},${o.lon.toFixed(2)}`;
-  if (state.wdFor === key) return;
-  state.wdFor = key;
+async function loadWikidata(o) {
+  if (inZone(o)) return;
+  const cell = `${o.lat.toFixed(2)},${o.lon.toFixed(2)}`;
+  if (state.wdCells.has(cell)) return;
+  state.wdCells.add(cell);
   state.busy = t('lookingUp', state.lang); render();
-  try { state.wd = await fetchWikidataPlaces(o); if (state.note === t('noHeritage', state.lang)) state.note = ''; }
-  catch { state.wd = []; state.wdFor = null; state.note = t('noHeritage', state.lang); }
+  try {
+    for (const p of await fetchWikidataPlaces(o)) state.wd.set(p.id, p);
+    if (state.note === t('noHeritage', state.lang)) state.note = '';
+  } catch { state.wdCells.delete(cell); state.note = t('noHeritage', state.lang); }
   state.busy = '';
   rebuild();
 }
 
-async function loadOSM() {
-  const o = state.origin;
+let loading = 0;
+async function loadArea() {
+  const o = state.view;
   if (!o) return;
-  loadWikidata();
-  const key = `${o.lat.toFixed(4)},${o.lon.toFixed(4)}`;
-  if (state.osmFor === key) return rebuild();
-  state.osmFor = key;
-  const keepNote = state.note;
+  loadWikidata(o);
+  const ticket = ++loading;
   try {
-    state.osm = await fetchOSM(o, 110, { lisbon: inLisbonCity(o) });
-    if (state.note === t('noPlan', state.lang)) state.note = keepNote;
+    const els = await fetchOSM(o, 250, { lisbon: inLisbonCity(o) });
+    if (ticket !== loading) return;
+    state.osm = els;
+    if (state.note === t('noPlan', state.lang)) state.note = '';
+    prefetchTiles(o, 700);
   } catch {
-    state.osm = [];
-    state.osmFor = null;
+    if (ticket !== loading) return;
     state.note = t('noPlan', state.lang);
   }
   rebuild();
 }
 
 let pending = false;
-const schedule = () => { if (pending) return; pending = true; setTimeout(() => { pending = false; loadOSM(); }, 300); };
-
-function setOrigin(o, mode) { state.origin = o; state.mode = mode; rebuild(); schedule(); }
+const schedule = () => { if (pending) return; pending = true; setTimeout(() => { pending = false; loadArea(); }, 250); };
+function setView(o, mode) { state.view = o; state.mode = mode; rebuild(); schedule(); }
 
 // ---- location (a ?at=lat,lon link pins the spot)
 const at = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(new URLSearchParams(location.search).get('at') || '');
-if (at) setOrigin({ lat: +at[1], lon: +at[2] }, 'tap');
+if (at) setView({ lat: +at[1], lon: +at[2] }, 'free');
 navigator.geolocation?.watchPosition((g) => {
-  state.gps = 'ok';
   state.pos = { lat: g.coords.latitude, lon: g.coords.longitude };
   state.acc = g.coords.accuracy;
-  if (state.mode === 'gps' && !at) { if (state.note === t('fallback', state.lang)) state.note = ''; setOrigin(state.pos, 'gps'); }
+  if (state.note === t('fallback', state.lang)) state.note = '';
+  if (state.mode === 'follow') setView(state.pos, 'follow'); else rebuild();
 }, () => {
-  state.gps = 'denied';
-  if (!state.origin) { state.note = t('fallback', state.lang); setOrigin(ESTRELA, 'tap'); }
+  if (!state.view) { state.note = t('fallback', state.lang); setView(ESTRELA, 'free'); }
 }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
-if (!navigator.geolocation) { state.note = t('fallback', state.lang); setOrigin(ESTRELA, 'tap'); }
+if (!navigator.geolocation && !state.view) { state.note = t('fallback', state.lang); setView(ESTRELA, 'free'); }
 
 // ---- compass
 function onOrient(e) {
@@ -175,27 +214,57 @@ if (DOE) {
   }
 }
 
-// ---- interaction
-$('plan').addEventListener('click', (e) => {
-  const hit = e.target.closest('[data-id]');
-  if (hit) return openCard(hit.dataset.id);
-  const svg = $('plan'), r = svg.getBoundingClientRect();
-  const x = ((e.clientX - r.left) / r.width) * 150 - 75, y = -(((e.clientY - r.top) / r.height) * 150 - 75);
-  state.note = t('tapped', state.lang);
-  setOrigin(toLatLon({ x, y }, state.origin), 'tap');
+// ---- drag to pan, tap to open
+const svg = $('plan');
+let drag = null;
+const units = () => 150 / svg.getBoundingClientRect().width; // svg units (metres) per css pixel
+svg.addEventListener('pointerdown', (e) => {
+  drag = { x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: false, id: e.pointerId, target: e.target };
+  svg.setPointerCapture(e.pointerId);
 });
+svg.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const k = units();
+  drag.dx = (e.clientX - drag.x) * k; drag.dy = (e.clientY - drag.y) * k;
+  if (!drag.moved && Math.hypot(drag.dx, drag.dy) > 2) { drag.moved = true; svg.classList.add('dragging'); }
+  if (drag.moved) document.getElementById('pan')?.setAttribute('transform', `translate(${drag.dx.toFixed(1)} ${drag.dy.toFixed(1)})`);
+});
+const endDrag = (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null; svg.classList.remove('dragging');
+  if (d.moved) {
+    state.note = state.note === t('fallback', state.lang) ? state.note : '';
+    setView(toLatLon({ x: -d.dx, y: d.dy }, state.view), 'free');
+  } else {
+    const hit = d.target.closest?.('[data-id]');
+    if (hit) openCard(hit.dataset.id);
+  }
+};
+svg.addEventListener('pointerup', endDrag);
+svg.addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.id) { drag = null; svg.classList.remove('dragging'); rebuild(); } });
+
+$('home').onclick = () => { if (state.pos) setView(state.pos, 'follow'); };
 $('list').addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); });
 $('list').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); } });
 $('back').onclick = () => { $('sheet').hidden = true; };
-addEventListener('keydown', (e) => { if (e.key === 'Escape') $('sheet').hidden = true; });
-$('refresh').onclick = () => {
-  state.osmFor = null;
-  if (state.pos) { state.note = ''; setOrigin(state.pos, 'gps'); } else schedule();
+$('tab-plan').onclick = () => showTab('plan');
+$('tab-list').onclick = () => showTab('list');
+$('all').addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); });
+$('all').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); } });
+$('show-on-plan').onclick = () => {
+  const p = places().find((x) => x.id === cardId);
+  if (!p) return;
+  $('sheet').hidden = true;
+  showTab('plan');
+  state.note = '';
+  setView({ lat: p.lat, lon: p.lon }, 'free');
 };
+addEventListener('keydown', (e) => { if (e.key === 'Escape') $('sheet').hidden = true; });
+$('refresh').onclick = () => { if (state.pos) setView(state.pos, 'follow'); else schedule(); };
 $('lang').onclick = () => {
   state.lang = state.lang === 'en' ? 'pt' : 'en';
   try { localStorage.setItem('lang', state.lang); } catch {}
-  for (const k of ['fallback', 'tapped', 'noPlan', 'noHeritage']) if (state.note === t(k, state.lang === 'en' ? 'pt' : 'en')) state.note = t(k, state.lang);
+  for (const k of ['fallback', 'noPlan', 'noHeritage']) if (state.note === t(k, state.lang === 'en' ? 'pt' : 'en')) state.note = t(k, state.lang);
   render();
 };
 

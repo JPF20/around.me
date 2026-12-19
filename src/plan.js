@@ -47,7 +47,14 @@ const segLen = (l) => l.len;
  * Build the drawing for one spot.
  * osm: Overpass elements with geometry. places: Place[] from data/places.json.
  */
-export function buildPlan(origin, osm, places, { radius = 70, max = 9 } = {}) {
+/** Elements whose bbox touches a box of r metres around o (elements without bbox are kept). */
+export function withinBox(els, o, r) {
+  const dy = r / M_LAT, dx = r / mLon(o.lat);
+  const s = o.lat - dy, n = o.lat + dy, w = o.lon - dx, e = o.lon + dx;
+  return els.filter((el) => !el.bbox || (el.bbox.n >= s && el.bbox.s <= n && el.bbox.e >= w && el.bbox.w <= e));
+}
+
+export function buildPlan(origin, osm, places, { radius = 70, max = 9, me = null } = {}) {
   const xyRing = (geom) => geom.map((g) => { const p = toXY({ lat: g.lat, lon: g.lon }, origin); return [p.x, p.y]; });
   const buildingPlaces = places.filter((p) => p.type === 'building');
 
@@ -86,5 +93,6 @@ export function buildPlan(origin, osm, places, { radius = 70, max = 9 } = {}) {
     .map((i, k) => ({ ...i, n: k + 1 }));
 
   const trees = items.filter((i) => i.place.type === 'tree').map((i) => ({ x: i.x, y: i.y, placeId: i.place.id }));
-  return { radius, buildings, streets, gardens, trees, items };
+  const roads = osm.filter((e) => e.tags?.road && e.geometry).map((e) => ({ cls: e.tags.road, pts: xyRing(e.geometry) }));
+  return { radius, buildings, streets, gardens, trees, items, roads, me: me ? toXY(me, origin) : null };
 }

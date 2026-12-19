@@ -53,3 +53,30 @@ test('outer rings become buildings, holes are skipped', () => {
   assert.equal(els[0].tags.building, 'yes');
   assert.equal(els[0].geometry.length, 5);
 });
+
+import { tilesAround } from '../src/tiles.js';
+import { withinBox } from '../src/plan.js';
+
+test('road lines keep their class and are never dropped as holes', () => {
+  const line = [{ x: 0, y: 0 }, { x: 100, y: 0 }];
+  const els = ringsToElements([line], { z: 14, x: 7834, y: 6318, extent: 4096 }, 'road', 'r', '', 'tertiary');
+  assert.equal(els.length, 1);
+  assert.equal(els[0].tags.road, 'tertiary');
+});
+
+test('every element gets a lat/lon bounding box', () => {
+  const sq = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }, { x: 0, y: 0 }];
+  const [e] = ringsToElements([sq], { z: 14, x: 7834, y: 6318, extent: 4096 }, 'building', 'b');
+  assert.ok(e.bbox.s < e.bbox.n && e.bbox.w < e.bbox.e);
+});
+
+test('tilesAround covers the box: 1 tile in the middle, more near edges', () => {
+  assert.ok(tilesAround({ lat: 38.0151, lon: -7.8632 }, 100).length >= 1);
+  assert.ok(tilesAround({ lat: 38.0151, lon: -7.8632 }, 3000).length >= 4);
+});
+
+test('withinBox keeps elements that touch the view and drops far ones', () => {
+  const near = { bbox: { s: 38.0150, n: 38.0152, w: -7.8633, e: -7.8631 } };
+  const far = { bbox: { s: 38.05, n: 38.06, w: -7.80, e: -7.79 } };
+  assert.deepEqual(withinBox([near, far], { lat: 38.0151, lon: -7.8632 }, 100), [near]);
+});

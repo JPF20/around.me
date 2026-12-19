@@ -18,6 +18,12 @@
     <span id="acc"></span>
   </header>
 
+  <nav class="tabs" role="tablist">
+    <button id="tab-plan" role="tab" aria-selected="true">PLAN</button>
+    <button id="tab-list" role="tab" aria-selected="false">LIST</button>
+  </nav>
+
+  <div id="view-plan">
   <figure class="fig">
     <svg id="plan" viewBox="-75 -75 150 150" role="img" aria-label="Plan of the street around you"></svg>
     <figcaption id="caption">fig. 1 — tap the one you're looking at.</figcaption>
@@ -25,8 +31,15 @@
 
   <p id="status" class="status" aria-live="polite"></p>
   <ol id="list" class="list"></ol>
+  </div>
+
+  <div id="view-list" hidden>
+    <p id="all-note" class="status"></p>
+    <div id="all"></div>
+  </div>
 
   <footer class="foot">
+    <button id="home" class="link" hidden>◎ where I am</button>
     <button id="refresh" class="link">refresh</button>
     <button id="compass" class="link" hidden>enable compass</button>
     <button id="lang" class="link">EN · pt</button>
@@ -35,7 +48,7 @@
 </main>
 
 <section id="sheet" class="card-sheet" hidden aria-modal="true" role="dialog">
-  <button id="back" class="link">← back</button>
+  <div class="sheet-bar"><button id="back" class="link">← back</button><button id="show-on-plan" class="link">show on plan</button></div>
   <div id="sheet-body"></div>
 </section>
 

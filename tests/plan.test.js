@@ -86,3 +86,15 @@ test('park outlines from the map data are drawn as gardens', () => {
   assert.equal(p.gardens.length, 1);
   assert.equal(p.gardens[0].placeId, null);
 });
+
+test('road centre lines are kept as plain reference lines', () => {
+  const road = way(12, { road: 'residential' }, [[38.7130, -9.1610], [38.7140, -9.1590]]);
+  const p = buildPlan(o, [road], []);
+  assert.equal(p.roads.length, 1);
+  assert.equal(p.roads[0].cls, 'residential');
+});
+
+test('"me" is placed relative to the view centre', () => {
+  const p = buildPlan(o, [], [], { me: { lat: o.lat, lon: o.lon + 0.0005 } });
+  assert.ok(Math.abs(p.me.x - 43.4) < 1 && Math.abs(p.me.y) < 0.01);
+});
