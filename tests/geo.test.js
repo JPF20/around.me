@@ -54,3 +54,8 @@ test('heading 0 with nothing in cone falls back to nearest', () => {
 test('nothing within 150 m → null', () => {
   assert.equal(pickInFront({ lat: 38.80, lon: -9.10 }, 0, [north, close]), null);
 });
+
+test('strict mode returns null when nothing is inside the cone', () => {
+  assert.equal(pickInFront(o, 0, [close], { strict: true }), null);
+  assert.equal(pickInFront(o, 0, [offAxis10], { strict: true }).id, 'y');
+});

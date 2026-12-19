@@ -98,3 +98,22 @@ test('"me" is placed relative to the view centre', () => {
   const p = buildPlan(o, [], [], { me: { lat: o.lat, lon: o.lon + 0.0005 } });
   assert.ok(Math.abs(p.me.x - 43.4) < 1 && Math.abs(p.me.y) < 0.01);
 });
+
+import { readableAngle, screenToMap } from '../src/plan.js';
+
+test('labels stay readable after the plan is rotated', () => {
+  // a label at 10° on a plan rotated by 180° would read upside down: flip it
+  const a = readableAngle(10, 180);
+  const onScreen = ((a + 180 + 540) % 360) - 180;
+  assert.ok(onScreen > -90 && onScreen <= 90, `on screen ${onScreen}`);
+  assert.equal(readableAngle(10, 0), 10);
+});
+
+test('a drag on a rotated plan moves the map the way the finger went', () => {
+  // plan rotated so heading east (90°) is up: dragging the finger down (screen +y)
+  // pulls the map toward the user, i.e. the view moves east
+  const d = screenToMap(0, 10, 90);
+  assert.ok(Math.abs(d.x + 10) < 1e-9 && Math.abs(d.y) < 1e-9, JSON.stringify(d));
+  const n = screenToMap(0, 10, 0); // north-up: finger down → map delta (0,-10) in svg y-down
+  assert.ok(Math.abs(n.x) < 1e-9 && Math.abs(n.y - 10) < 1e-9);
+});

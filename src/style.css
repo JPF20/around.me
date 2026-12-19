@@ -86,3 +86,7 @@ figcaption{font-size:12px;margin-top:8px}
 .go{display:block;width:100%;margin-top:22px;min-height:48px;font:500 14px "IBM Plex Mono",monospace;letter-spacing:.04em;color:var(--paper);background:var(--ink);border:0;cursor:pointer}
 .go:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 #all section.highlights h3{color:var(--ink);border-color:var(--ink)}
+#plan .compass{cursor:pointer}
+#plan .compass circle{fill:var(--paper);stroke:var(--ink);stroke-width:.4}
+#orient[aria-pressed=true]{font-weight:500}
+.foot{flex-wrap:wrap;row-gap:0}

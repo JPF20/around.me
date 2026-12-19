@@ -36,7 +36,7 @@ const angleDiff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
  * nearest place within ±coneDeg of the heading; then the nearest place.
  * All within maxM metres. Returns null when nothing qualifies.
  */
-export function pickInFront(pos, headingDeg, places, { coneDeg = 30, maxM = 150 } = {}) {
+export function pickInFront(pos, headingDeg, places, { coneDeg = 30, maxM = 150, strict = false } = {}) {
   const inside = places.find((p) => p.polygon && pointInPolygon(pos, p.polygon));
   if (inside) return inside;
   const near = places
@@ -47,6 +47,7 @@ export function pickInFront(pos, headingDeg, places, { coneDeg = 30, maxM = 150 
   if (headingDeg != null) {
     const ahead = near.find((x) => angleDiff(bearingDeg(pos, x.p), headingDeg) <= coneDeg);
     if (ahead) return ahead.p;
+    if (strict) return null;
   }
   return near[0].p;
 }

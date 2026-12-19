@@ -1,6 +1,6 @@
 // UI: a drawn plan you can drag around + numbered list + label card.
 import { pickInFront, distanceM } from './geo.js';
-import { buildPlan, toLatLon, toXY, withinBox } from './plan.js';
+import { buildPlan, toLatLon, toXY, withinBox, readableAngle, screenToMap } from './plan.js';
 import { highlights, nextStep, stepLine, distanceToRoute, fetchRoute } from './route.js';
 import { fetchOSM } from './osm.js';
 import { prefetchTiles } from './tiles.js';
@@ -21,7 +21,8 @@ const state = {
   view: null, mode: 'follow', // 'follow' keeps the view on you; 'free' after a drag or a pinned link
   osm: [], plan: null, note: '', busy: '', route: null, wdTries: {},
 };
-try { state.lang = localStorage.getItem('lang') || 'en'; } catch {}
+try { state.lang = localStorage.getItem('lang') || 'en'; state.rotate = localStorage.getItem('rotate') === '1'; } catch {}
+const rotDeg = () => (state.rotate && state.heading != null ? state.heading : 0);
 
 const R = 70;
 const places = () => [...state.lisbon, ...state.wd.values()];
@@ -36,14 +37,15 @@ function draw() {
   const p = state.plan, svg = $('plan');
   if (!p) { svg.innerHTML = ''; return; }
   const front = frontItem();
+  const rot = rotDeg();
   const bits = [`<defs><pattern id="dots" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".35" fill="#3f6b4a" opacity=".55"/></pattern>
-<clipPath id="clip"><rect x="-75" y="-75" width="150" height="150"/></clipPath></defs><g clip-path="url(#clip)"><g id="pan">`];
+<clipPath id="clip"><rect x="-75" y="-75" width="150" height="150"/></clipPath></defs><g clip-path="url(#clip)"><g id="pan"><g id="rot"${rot ? ` transform="rotate(${(-rot).toFixed(0)})"` : ''}>`];
   for (const r of p.roads) bits.push(`<path class="road${MAJOR.has(r.cls) ? ' major' : ''}${r.cls === 'path' ? ' path' : ''}" d="${lineD(r.pts)}"/>`);
   for (const g of p.gardens) bits.push(`<path class="gdn" d="${pathD(g.pts)}"/>`);
   for (const b of p.buildings) bits.push(`<path class="bld${b.placeId ? ' on' : ''}"${b.placeId ? ` data-id="${esc(b.placeId)}"` : ''} d="${pathD(b.pts)}"/>`);
   for (const s of p.streets) {
     if (!s.label) continue;
-    const { x, y, angle } = s.label;
+    const { x, y } = s.label, angle = readableAngle(s.label.angle, rot);
     bits.push(`<text class="sname" transform="translate(${P(x, y)}) rotate(${(-angle).toFixed(1)})" text-anchor="middle" dominant-baseline="central">${esc(s.name)}</text>`);
   }
   if (state.route) {
@@ -65,18 +67,19 @@ function draw() {
   }
   for (const it of p.items) {
     const g = it.place.type !== 'building' ? ' g' : '';
-    bits.push(`<g class="num${g}" data-id="${esc(it.place.id)}"><circle cx="${it.x.toFixed(1)}" cy="${(-it.y).toFixed(1)}" r="${front && front.place.id === it.place.id ? 3.6 : 3}"/><text x="${it.x.toFixed(1)}" y="${(-it.y).toFixed(1)}">${it.n}</text></g>`);
+    bits.push(`<g class="num${g}" data-id="${esc(it.place.id)}"><circle cx="${it.x.toFixed(1)}" cy="${(-it.y).toFixed(1)}" r="${front && front.place.id === it.place.id ? 3.6 : 3}"/><text x="${it.x.toFixed(1)}" y="${(-it.y).toFixed(1)}"${rot ? ` transform="rotate(${rot.toFixed(0)} ${it.x.toFixed(1)} ${(-it.y).toFixed(1)})"` : ''}>${it.n}</text></g>`);
   }
-  bits.push('</g></g>');
+  bits.push('</g></g></g>');
   if (state.route) {
-    const tq = toXY(state.route.target, state.view);
+    const t0 = toXY(state.route.target, state.view), rr = (rot * Math.PI) / 180;
+    const tq = { x: t0.x * Math.cos(rr) - t0.y * Math.sin(rr), y: t0.x * Math.sin(rr) + t0.y * Math.cos(rr) };
     if (Math.max(Math.abs(tq.x), Math.abs(tq.y)) > 72) {
       const k = 66 / Math.max(Math.abs(tq.x), Math.abs(tq.y));
       const ax = tq.x * k, ay = -tq.y * k, ang = (Math.atan2(ay, ax) * 180) / Math.PI;
       bits.push(`<g class="edge" transform="translate(${ax.toFixed(1)} ${ay.toFixed(1)}) rotate(${ang.toFixed(1)})"><path d="M-3 -2.4L2 0L-3 2.4Z"/></g>`);
     }
   }
-  bits.push(`<g class="meta"><text x="68" y="-66" text-anchor="middle">N</text><path class="scale" d="M68 -64v6M66.3 -61.5l1.7-2.5l1.7 2.5"/></g>`);
+  bits.push(`<g id="north" class="meta compass"${rot ? ` transform="rotate(${(-rot).toFixed(0)} 68 -61)"` : ''}><circle cx="68" cy="-61" r="6.5"/><text x="68" y="-63.2" text-anchor="middle">N</text><path class="scale" d="M68 -61.5v5M66.6 -59.6l1.4-2.1l1.4 2.1"/></g>`);
   bits.push(`<g><path class="scale" d="M-68 68h10M-68 66.8v2.4M-58 66.8v2.4"/><text class="meta" x="-68" y="64.5">10 M</text></g>`);
   svg.innerHTML = bits.join('');
 }
@@ -85,7 +88,7 @@ function draw() {
 function frontItem() {
   const p = state.plan;
   if (!p || !p.items.length || state.mode !== 'follow' || state.heading == null || !state.pos) return null;
-  const pick = pickInFront(state.pos, state.heading, p.items.map((i) => i.place), { maxM: R });
+  const pick = pickInFront(state.pos, state.heading, p.items.map((i) => i.place), { maxM: R, strict: true });
   return p.items.find((i) => i.place.id === pick?.id) ?? null;
 }
 
@@ -206,6 +209,8 @@ function render() {
   if (!state.busy && state.plan && !state.plan.items.length && !status) status = t('nothing', state.lang);
   $('status').textContent = status;
   $('go').textContent = t('go', state.lang);
+  $('orient').textContent = t(state.rotate ? 'orient.on' : 'orient.off', state.lang);
+  $('orient').setAttribute('aria-pressed', String(state.rotate));
   renderRouteBar();
   draw();
   renderList();
@@ -281,7 +286,17 @@ function onOrient(e) {
   if (h == null) return;
   state.heading = h;
   $('compass').hidden = true;
-  if (state.plan) { draw(); renderList(); }
+  if (state.plan && !frame) frame = requestAnimationFrame(() => { frame = 0; if (!drag) draw(); renderList(); });
+}
+let frame = 0;
+
+function toggleRotate() {
+  state.rotate = !state.rotate;
+  try { localStorage.setItem('rotate', state.rotate ? '1' : '0'); } catch {}
+  if (state.rotate && state.heading == null && typeof window.DeviceOrientationEvent?.requestPermission === 'function') {
+    DeviceOrientationEvent.requestPermission().catch(() => {});
+  }
+  render();
 }
 const DOE = window.DeviceOrientationEvent;
 if (DOE) {
@@ -313,8 +328,10 @@ const endDrag = (e) => {
   const d = drag; drag = null; svg.classList.remove('dragging');
   if (d.moved) {
     state.note = state.note === t('fallback', state.lang) ? state.note : '';
-    setView(toLatLon({ x: -d.dx, y: d.dy }, state.view), 'free');
+    const m = screenToMap(d.dx, d.dy, rotDeg());
+    setView(toLatLon({ x: -m.x, y: m.y }, state.view), 'free');
   } else {
+    if (d.target.closest?.('#north')) return toggleRotate();
     const hit = d.target.closest?.('[data-id]');
     if (hit) openCard(hit.dataset.id);
   }
@@ -322,6 +339,7 @@ const endDrag = (e) => {
 svg.addEventListener('pointerup', endDrag);
 svg.addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.id) { drag = null; svg.classList.remove('dragging'); rebuild(); } });
 
+$('orient').onclick = () => toggleRotate();
 $('home').onclick = () => { if (state.pos) setView(state.pos, 'follow'); };
 $('list').addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); });
 $('list').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const li = e.target.closest('li[data-id]'); if (li) openCard(li.dataset.id); } });

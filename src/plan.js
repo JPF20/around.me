@@ -96,3 +96,18 @@ export function buildPlan(origin, osm, places, { radius = 70, max = 9, me = null
   const roads = osm.filter((e) => e.tags?.road && e.geometry).map((e) => ({ cls: e.tags.road, pts: xyRing(e.geometry) }));
   return { radius, buildings, streets, gardens, trees, items, roads, me: me ? toXY(me, origin) : null };
 }
+
+const norm = (a) => ((a + 540) % 360) - 180; // → (-180, 180]
+
+/** Label angle (degrees, counter-clockwise) that stays upright once the plan is turned by rot degrees CCW. */
+export function readableAngle(angle, rot) {
+  const onScreen = norm(angle + rot);
+  return onScreen > -90 && onScreen <= 90 ? angle : norm(angle + 180);
+}
+
+/** A finger drag (dx, dy in svg units, y down) → the same drag in the plan's own svg frame, when the plan is turned so `heading` is up. */
+export function screenToMap(dx, dy, heading) {
+  const r = (heading * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
+  const x = dx * c - dy * s, y = dx * s + dy * c;
+  return { x: Math.abs(x) < 1e-12 ? 0 : x, y: Math.abs(y) < 1e-12 ? 0 : y };
+}

@@ -251,3 +251,31 @@ def test_wikidata_failure_is_retried(browser, url):
     pg.goto(url)
     pg.wait_for_selector("#list li", timeout=15000)
     assert first_name(pg) == "Castelo de Beja"
+
+HEADING_90 = """() => { const e = new Event('deviceorientation'); Object.defineProperty(e, 'webkitCompassHeading', {value: 90}); dispatchEvent(e); }"""
+
+def test_rotate_toggle_turns_the_plan_with_the_phone(browser, url):
+    pg = page(browser, BASILICA); pg.goto(url); pg.wait_for_selector("#plan path.bld")
+    pg.evaluate(HEADING_90)
+    assert "rotate" not in (pg.get_attribute("#rot", "transform") or "")
+    pg.click("#orient")
+    assert pg.get_attribute("#orient", "aria-pressed") == "true"
+    pg.wait_for_timeout(300)
+    assert pg.get_attribute("#rot", "transform") == "rotate(-90)"
+    assert pg.get_attribute("#north", "transform") == "rotate(-90 68 -61)"
+    pg.click("#orient")
+    pg.wait_for_timeout(300)
+    assert "rotate" not in (pg.get_attribute("#rot", "transform") or "")
+
+def test_tapping_the_north_arrow_toggles_too(browser, url):
+    pg = page(browser, BASILICA); pg.goto(url); pg.wait_for_selector("#plan path.bld")
+    pg.click("#north")
+    assert pg.get_attribute("#orient", "aria-pressed") == "true"
+
+def test_drag_on_rotated_plan_moves_view_the_right_way(browser, url):
+    pg = page(browser, ESTRELA); pg.goto(url); pg.wait_for_selector("#list li")
+    pg.evaluate(HEADING_90); pg.click("#orient"); pg.wait_for_timeout(300)
+    drag(pg, 0, 0.4)                                   # finger down while facing east
+    v = pg.evaluate("window.app.state.view")
+    # facing east, screen-up is east; a finger dragged down reveals what is ahead → view moves east
+    assert v["lon"] > ESTRELA["longitude"] + 0.0002
