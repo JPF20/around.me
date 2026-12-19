@@ -7,8 +7,11 @@ const id = (b) => b.d.value.split('/').pop();
 const sentence = (s) => (s ? s[0].toUpperCase() + s.slice(1).replace(/\.?$/, '.') : '');
 
 export const autoQuery = (cc) => `SELECT ?d ?en ?pt ?den ?dpt ?cen ?cpt ?sl WHERE {
+  { SELECT ?d ?sl WHERE {
+      ?c wdt:P297 "${cc}" .
+      ?d wdt:P495 ?c ; wdt:P279|wdt:P31 wd:Q746549 ; wikibase:sitelinks ?sl .
+    } ORDER BY DESC(?sl) LIMIT 12 }
   ?c wdt:P297 "${cc}" .
-  ?d wdt:P495 ?c ; wdt:P279|wdt:P31 wd:Q746549 ; wikibase:sitelinks ?sl .
   OPTIONAL { ?d rdfs:label ?en FILTER(lang(?en) = "en") }
   OPTIONAL { ?d rdfs:label ?pt FILTER(lang(?pt) = "pt") }
   OPTIONAL { ?d schema:description ?den FILTER(lang(?den) = "en") }
@@ -22,7 +25,7 @@ export function parseAuto(cc, json) {
   const seen = new Set(); const dishes = [];
   for (const b of rows) {
     const q = id(b);
-    const name = b.pt?.value || b.en?.value;
+    const name = (b.pt?.value || b.en?.value || '').replace(/\s*\(.*\)\s*$/, '');
     if (seen.has(q) || !name || /^Q\d+$/.test(name)) continue;
     seen.add(q);
     const en = sentence(b.den?.value) || name;
@@ -43,7 +46,7 @@ export async function autoDishes(cc, { fetchFn = fetch, storage = globalThis.loc
   if (!region) {
     const url = 'https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(autoQuery(cc));
     for (let i = 0; i < 2 && !region; i++) {
-      try { const r = await fetchFn(url, { headers: { Accept: 'application/sparql-results+json' } }); if (r.ok) region = parseAuto(cc, await r.json()) ?? false; } catch {}
+      try { const r = await fetchFn(url, { headers: { Accept: 'application/sparql-results+json' }, signal: AbortSignal.timeout(20000) }); if (r.ok) region = parseAuto(cc, await r.json()) ?? false; } catch {}
     }
     if (region === false) region = null;
     try { storage?.setItem(KEY + cc, JSON.stringify(region)); } catch {}

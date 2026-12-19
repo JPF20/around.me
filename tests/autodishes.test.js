@@ -10,6 +10,7 @@ const PL = { results: { bindings: [
   row('Q2', 'sour rye soup', 'żurek', 'soup'),
   row('Q2', 'sour rye soup', 'żurek', 'soup'),            // duplicate rows collapse
   row('Q3', 'pierogi', null, 'filled dumplings'),
+  row('Q5', 'Menemen (alimento)', 'Menemen (alimento)'),
   row('Q4', 'Q4', null),                                  // label missing → skipped
 ] } };
 
@@ -17,7 +18,7 @@ test('parseAuto turns Wikidata rows into a dish region marked automatic', () => 
   const r = parseAuto('PL', PL);
   assert.equal(r.auto, true);
   assert.deepEqual([r.en, r.pt], ['Poland', 'Polónia']);
-  assert.deepEqual(r.dishes.map((d) => d.name), ['bigos', 'żurek', 'pierogi']);
+  assert.deepEqual(r.dishes.map((d) => d.name), ['bigos', 'żurek', 'pierogi', 'Menemen']);
   assert.equal(r.dishes[0].pt, 'Guisado do caçador.');
   assert.equal(r.dishes[2].pt, 'Filled dumplings.');    // falls back to English
   assert.equal(r.dishes[0].id, 'auto-PL:Q1');
@@ -42,4 +43,9 @@ test('autoDishes registers the region so dishes open and a cached answer is reus
 
 test('curated lists still win over automatic ones', () => {
   assert.equal(dishRegionFor({ lat: 41.9, lon: 12.48 }, { cc: 'IT', iso: ['IT-62'] }), 'it-lazio');
+});
+
+test('the query ranks dishes before fetching labels, so big countries answer fast', async () => {
+  const { autoQuery } = await import('../src/autodishes.js');
+  assert.match(autoQuery('MX'), /\{\s*SELECT \?d \?sl[\s\S]*LIMIT 12\s*\}/);
 });
